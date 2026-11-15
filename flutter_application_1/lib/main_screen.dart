@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_application_1/screens/home_screen.dart';
-import 'package:flutter_application_1/screens/calendar_screen.dart';
-import 'package:flutter_application_1/screens/stats_screen.dart';
-import 'package:flutter_application_1/screens/settings_screen.dart';
-import 'package:flutter_application_1/services/shift_service.dart';
-import 'package:flutter_application_1/theme.dart';
+import 'package:vardiya_takip/screens/home_screen.dart';
+import 'package:vardiya_takip/screens/calendar_screen.dart';
+import 'package:vardiya_takip/screens/stats_screen.dart';
+import 'package:vardiya_takip/screens/settings_screen.dart';
+import 'package:vardiya_takip/services/shift_service.dart';
+import 'package:vardiya_takip/theme.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -52,7 +52,7 @@ class MainScreenState extends State<MainScreen> {
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: AppTheme.bgColor,
-          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, -2))],
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 10, offset: const Offset(0, -2))],
         ),
         child: BottomNavigationBar(
           currentIndex: _currentIndex,

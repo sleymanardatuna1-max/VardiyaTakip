@@ -141,7 +141,7 @@ class _StatsScreenState extends State<StatsScreen> {
                 children: [
                   Container(
                     padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(color: Colors.greenAccent.withOpacity(0.15), borderRadius: BorderRadius.circular(12)),
+                    decoration: BoxDecoration(color: Colors.greenAccent.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(12)),
                     child: const Icon(Icons.timer, color: Colors.greenAccent, size: 24),
                   ),
                   const SizedBox(width: 15),
@@ -220,7 +220,7 @@ class _StatsScreenState extends State<StatsScreen> {
   List<PieChartSectionData> _buildPieSections(int gunduz, int aksam, int gece, int nobet, int tatil) {
     final total = gunduz + aksam + gece + nobet + tatil;
     if (total == 0) {
-      return [PieChartSectionData(value: 1, color: Colors.grey.withOpacity(0.3), showTitle: false, radius: 25)];
+      return [PieChartSectionData(value: 1, color: Colors.grey.withValues(alpha: 0.3), showTitle: false, radius: 25)];
     }
     return [
       if (gunduz > 0) PieChartSectionData(value: gunduz.toDouble(), color: const Color(0xFFFFB74D), showTitle: false, radius: 25),
@@ -240,7 +240,7 @@ class _StatsScreenState extends State<StatsScreen> {
         children: [
           Container(
             padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: color.withOpacity(0.15), borderRadius: BorderRadius.circular(10)),
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(10)),
             child: Icon(icon, color: color, size: 22),
           ),
           const SizedBox(height: 12),

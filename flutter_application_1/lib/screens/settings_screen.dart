@@ -108,7 +108,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const SizedBox(height: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 15),
-                    decoration: BoxDecoration(color: Colors.white.withOpacity(0.08), borderRadius: BorderRadius.circular(12)),
+                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(12)),
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<VardiyaSistemi>(
                         isExpanded: true,
@@ -133,9 +133,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: AppTheme.primaryColor.withOpacity(0.05),
+                        color: AppTheme.primaryColor.withValues(alpha: 0.05),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppTheme.primaryColor.withOpacity(0.3)),
+                        border: Border.all(color: AppTheme.primaryColor.withValues(alpha: 0.3)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -155,7 +155,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             spacing: 5,
                             runSpacing: -5,
                             children: geciciOzelDongu.asMap().entries.map((e) => Chip(
-                              backgroundColor: Colors.white.withOpacity(0.1),
+                              backgroundColor: Colors.white.withValues(alpha: 0.1),
                               label: Text("${e.key + 1}. ${e.value}", style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white)),
                               deleteIcon: const Icon(Icons.close, size: 16, color: Colors.white54),
                               onDeleted: () => setModalState(() => geciciOzelDongu.removeAt(e.key)),
@@ -183,7 +183,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const SizedBox(height: 8),
                   ListTile(
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    tileColor: Colors.white.withOpacity(0.08),
+                    tileColor: Colors.white.withValues(alpha: 0.08),
                     title: Text("${geciciTarih.day} ${_s.ayIsmiGetir(geciciTarih.month)} ${geciciTarih.year}", style: const TextStyle(color: Colors.white)),
                     trailing: const Icon(Icons.calendar_month, color: AppTheme.primaryColor),
                     onTap: () async {
@@ -191,7 +191,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         context: context,
                         initialDate: geciciTarih,
                         firstDate: DateTime(2020),
-                        lastDate: DateTime(2030),
+                        lastDate: DateTime(2040),
                         helpText: "İlk Vardiya Gününüzü Seçin",
                       );
                       if (secilen != null) setModalState(() => geciciTarih = secilen);
@@ -220,7 +220,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         _s.gelecekBildirimleriKur();
                         widget.onRefresh();
                         setState(() {});
-                        if (mounted) Navigator.pop(context);
+                        if (context.mounted) Navigator.pop(context);
                       },
                     ),
                   ),
@@ -240,7 +240,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
-          color: renk.withOpacity(0.15),
+          color: renk.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: renk, width: 1),
         ),
@@ -598,7 +598,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 CircleAvatar(
                   radius: 25,
-                  backgroundColor: AppTheme.primaryColor.withOpacity(0.2),
+                  backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.2),
                   backgroundImage: user?.photoURL != null ? NetworkImage(user!.photoURL!) : null,
                   child: user?.photoURL == null ? const Icon(Icons.person, color: AppTheme.primaryColor) : null,
                 ),
@@ -659,7 +659,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             width: double.infinity,
             child: ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.redAccent.withOpacity(0.15),
+                backgroundColor: Colors.redAccent.withValues(alpha: 0.15),
                 foregroundColor: Colors.redAccent,
                 padding: const EdgeInsets.symmetric(vertical: 15),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
@@ -704,7 +704,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               Container(
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: color.withOpacity(0.15), borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(12)),
                 child: Icon(icon, color: color, size: 22),
               ),
               const SizedBox(width: 15),
@@ -733,7 +733,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         children: [
           Container(
             width: 38, height: 38,
-            decoration: BoxDecoration(color: color.withOpacity(0.15), borderRadius: BorderRadius.circular(10)),
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(10)),
             child: Icon(icon, color: color, size: 20),
           ),
           const SizedBox(width: 15),
@@ -830,7 +830,7 @@ class _MaasHesaplaSayfasiState extends State<MaasHesaplaSayfasi> {
               width: double.infinity,
               padding: const EdgeInsets.all(30),
               decoration: BoxDecoration(
-                color: AppTheme.primaryColor.withOpacity(0.1),
+                color: AppTheme.primaryColor.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: AppTheme.primaryColor, width: 2),
               ),

@@ -14,8 +14,8 @@ class ShiftCalculator {
   ShiftCalculator(this.initialDayShift, this.sistem, {this.ozelDongu = const []});
 
   String getShiftType(DateTime targetDate) {
-    DateTime start = DateTime(initialDayShift.year, initialDayShift.month, initialDayShift.day);
-    DateTime target = DateTime(targetDate.year, targetDate.month, targetDate.day);
+    DateTime start = DateTime.utc(initialDayShift.year, initialDayShift.month, initialDayShift.day);
+    DateTime target = DateTime.utc(targetDate.year, targetDate.month, targetDate.day);
     int difference = target.difference(start).inDays;
 
     if (sistem == VardiyaSistemi.ozelDuzen) {

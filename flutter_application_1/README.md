@@ -1,16 +1,14 @@
-# flutter_application_1
+# Vardiya Takip
 
-A new Flutter project.
+Vardiyalı çalışanlar (12/24, 12/36, 24/48, 2 Gündüz - 2 Gece - 2 Tatil ve özel döngüler) için geliştirilmiş modern, yerel öncelikli bir vardiya, nöbet ve ek mesai takip uygulamasıdır.
 
-## Getting Started
+## Özellikler
 
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- **Vardiya Hesaplayıcı:** 12/24, 12/36, 24/48, 2'li sistem ve kişiselleştirilmiş özel vardiya döngüleri desteği.
+- **Yapay Zeka Destekli Çizelge Analizi:** Vardiya çizelgesi fotoğraflarından otomatik çalışma döngüsü tespiti.
+- **Akıllı Bildirimler:** Vardiya başlangıç saatinden 2 saat önce otomatik hatırlatıcı bildirimler (çevrimdışı ve inexact alarm desteğiyle).
+- **Ana Ekran Widget'ı (Android):** Günün vardiyasını anlık gösteren ve gece yarısı (00:05) otomatik güncellenen widget.
+- **İstatistik ve Grafik:** Aylık çalışma saatleri, gündüz/akşam/gece/nöbet dağılımı ve ek mesai takibi.
+- **Ek Kazanç / Maaş Hesabı:** Saatlik ücret ve mesai katsayısına göre aylık ek mesai kazanç hesaplayıcısı.
+- **PDF Dışa Aktarma:** Seçilen ayın vardiya takvimini Türkçe karakter destekli olarak PDF formatında oluşturma ve paylaşma.
+- **Gizlilik ve Güvenlik:** Tüm vardiya ve mesai verileri kullanıcının kendi cihazında yerel olarak saklanır.

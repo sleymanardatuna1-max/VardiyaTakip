@@ -5,8 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 import '../models.dart';
-import '../main.dart';
 
+final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
 const _widgetChannel = MethodChannel('com.vardiya.widget/update');
 
 class ShiftService {
@@ -34,7 +34,9 @@ class ShiftService {
       kayitliOzelDongu = List<String>.from(jsonDecode(ozelDonguString));
     }
 
-    VardiyaSistemi kayitliSistem = VardiyaSistemi.values[kayitliSistemIndex];
+    VardiyaSistemi kayitliSistem = (kayitliSistemIndex >= 0 && kayitliSistemIndex < VardiyaSistemi.values.length)
+        ? VardiyaSistemi.values[kayitliSistemIndex]
+        : VardiyaSistemi.sistem12_24;
 
     if (kayitliTarih != null) {
       calculator = ShiftCalculator(DateTime.parse(kayitliTarih), kayitliSistem, ozelDongu: kayitliOzelDongu);

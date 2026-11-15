@@ -1,0 +1,29 @@
+# IDE ve Editör
+.idea/
+*.iml
+.vscode/
+
+# Build Çıktıları
+build/
+**/build/
+.dart_tool/
+**/.dart_tool/
+
+# Android Keystore, Anahtarlar ve Sertifikalar
+*.jks
+*.keystore
+*.pem
+key.properties
+certificates/
+upload_certificate.pem
+
+# Flutter / Dart
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+
+# Loglar ve Geçici Dosyalar
+*.log
+*.tmp

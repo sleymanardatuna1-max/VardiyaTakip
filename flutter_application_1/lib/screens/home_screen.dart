@@ -89,12 +89,13 @@ class _HomeScreenState extends State<HomeScreen> {
         context: context,
         initialDate: DateTime.now(),
         firstDate: DateTime(2023),
-        lastDate: DateTime(2030),
+        lastDate: DateTime(2040),
         helpText: 'VARDIYANIN BAŞLADIĞI İLK GÜNÜ SEÇİN',
         cancelText: 'İPTAL',
         confirmText: 'TAKVİME UYGULA',
       );
 
+      if (!mounted) return;
       if (secilenTarih == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Tarih seçilmediği için işlem iptal edildi.')),
@@ -107,6 +108,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _s.widgetGuncelle();
       _s.gelecekBildirimleriKur();
 
+      if (!mounted) return;
       setState(() {});
       widget.onRefresh();
 
@@ -129,7 +131,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _mesaiGirisPaneliAc(DateTime tarih) {
     String tarihKey = "${tarih.year}-${tarih.month}-${tarih.day}";
     double mevcutMesai = _s.mesaiKayitlari[tarihKey] ?? 0.0;
-    TextEditingController controller = TextEditingController(text: mevcutMesai > 0 ? mevcutMesai.toString() : "");
+    final TextEditingController controller = TextEditingController(text: mevcutMesai > 0 ? mevcutMesai.toString() : "");
 
     showModalBottomSheet(
       context: context,
@@ -146,7 +148,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 15),
             TextField(
               controller: controller,
-              keyboardType: TextInputType.number,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
               style: const TextStyle(color: Colors.white),
               decoration: InputDecoration(
                 labelText: "Kaç saat ekstra çalıştınız?",
@@ -168,7 +170,8 @@ class _HomeScreenState extends State<HomeScreen> {
               onPressed: () async {
                 double? yeniMesai = double.tryParse(controller.text.replaceAll(',', '.'));
                 await _s.saveMesai(tarihKey, yeniMesai);
-                setState(() {});
+                if (mounted) setState(() {});
+                widget.onRefresh();
                 if (context.mounted) Navigator.pop(context);
               },
               child: const Text("KAYDET", style: TextStyle(fontWeight: FontWeight.bold)),
@@ -177,7 +180,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ),
-    );
+    ).whenComplete(() => controller.dispose());
   }
 
   @override
@@ -223,7 +226,7 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               Container(
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: AppTheme.primaryColor.withOpacity(0.2), borderRadius: BorderRadius.circular(15)),
+                decoration: BoxDecoration(color: AppTheme.primaryColor.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(15)),
                 child: const Icon(Icons.calendar_month_rounded, color: AppTheme.primaryColor, size: 30),
               ),
               const SizedBox(width: 15),
@@ -240,7 +243,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 onTap: isAnonymous ? _googleHesabiniBagla : null,
                 child: CircleAvatar(
                   radius: 20,
-                  backgroundColor: AppTheme.primaryColor.withOpacity(0.2),
+                  backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.2),
                   backgroundImage: user?.photoURL != null ? NetworkImage(user!.photoURL!) : null,
                   child: user?.photoURL == null
                       ? Icon(isAnonymous ? Icons.person_add : Icons.person, color: AppTheme.primaryColor, size: 22)
@@ -257,9 +260,9 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
                 decoration: BoxDecoration(
-                  color: Colors.amber.withOpacity(0.1),
+                  color: Colors.amber.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.amber.withOpacity(0.3)),
+                  border: Border.all(color: Colors.amber.withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   children: [
@@ -283,18 +286,18 @@ class _HomeScreenState extends State<HomeScreen> {
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [AppTheme.primaryColor.withOpacity(0.15), AppTheme.primaryColor.withOpacity(0.05)],
+                  colors: [AppTheme.primaryColor.withValues(alpha: 0.15), AppTheme.primaryColor.withValues(alpha: 0.05)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppTheme.primaryColor.withOpacity(0.3)),
+                border: Border.all(color: AppTheme.primaryColor.withValues(alpha: 0.3)),
               ),
               child: Row(
                 children: [
                   Container(
                     padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(color: AppTheme.primaryColor.withOpacity(0.2), shape: BoxShape.circle),
+                    decoration: BoxDecoration(color: AppTheme.primaryColor.withValues(alpha: 0.2), shape: BoxShape.circle),
                     child: _fotoAnalizEdiliyor
                         ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: AppTheme.primaryColor, strokeWidth: 2))
                         : const Icon(Icons.camera_alt_rounded, color: AppTheme.primaryColor, size: 24),
@@ -397,7 +400,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Container(
               padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(color: dotColor.withOpacity(0.2), borderRadius: BorderRadius.circular(15)),
+              decoration: BoxDecoration(color: dotColor.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(15)),
               child: Icon(icon, color: dotColor, size: 30),
             ),
             const SizedBox(width: 15),

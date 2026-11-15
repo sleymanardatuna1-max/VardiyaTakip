@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -11,9 +10,6 @@ import 'package:timezone/timezone.dart' as tz;
 import 'theme.dart';
 import 'main_screen.dart';
 import 'services/shift_service.dart';
-
-final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
-const widgetChannel = MethodChannel('com.vardiya.widget/update');
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();

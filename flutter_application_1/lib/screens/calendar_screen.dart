@@ -54,7 +54,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   void _mesaiGirisPaneliAc(DateTime tarih) {
     String tarihKey = "${tarih.year}-${tarih.month}-${tarih.day}";
     double mevcutMesai = _s.mesaiKayitlari[tarihKey] ?? 0.0;
-    TextEditingController controller = TextEditingController(text: mevcutMesai > 0 ? mevcutMesai.toString() : "");
+    final TextEditingController controller = TextEditingController(text: mevcutMesai > 0 ? mevcutMesai.toString() : "");
 
     showModalBottomSheet(
       context: context,
@@ -71,7 +71,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             const SizedBox(height: 15),
             TextField(
               controller: controller,
-              keyboardType: TextInputType.number,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
               style: const TextStyle(color: Colors.white),
               decoration: InputDecoration(
                 labelText: "Kaç saat ekstra çalıştınız?",
@@ -93,7 +93,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               onPressed: () async {
                 double? yeniMesai = double.tryParse(controller.text.replaceAll(',', '.'));
                 await _s.saveMesai(tarihKey, yeniMesai);
-                setState(() {});
+                if (mounted) setState(() {});
                 widget.onRefresh();
                 if (context.mounted) Navigator.pop(context);
               },
@@ -103,7 +103,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
           ],
         ),
       ),
-    );
+    ).whenComplete(() => controller.dispose());
   }
 
   @override
@@ -194,7 +194,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppTheme.primaryColor,
-                        side: BorderSide(color: AppTheme.primaryColor.withOpacity(0.5)),
+                        side: BorderSide(color: AppTheme.primaryColor.withValues(alpha: 0.5)),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
@@ -257,7 +257,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     decoration: BoxDecoration(
                       color: seciliMi ? AppTheme.primaryColor : AppTheme.cardColor,
                       borderRadius: BorderRadius.circular(seciliMi ? 25 : 20),
-                      boxShadow: seciliMi ? [BoxShadow(color: AppTheme.primaryColor.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4))] : [],
+                      boxShadow: seciliMi ? [BoxShadow(color: AppTheme.primaryColor.withValues(alpha: 0.3), blurRadius: 10, offset: const Offset(0, 4))] : [],
                     ),
                     child: Stack(
                       alignment: Alignment.center,
@@ -290,10 +290,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
   Widget _aylikTakvim() {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 15, vertical: 5),
-      decoration: BoxDecoration(color: Colors.white.withOpacity(0.03), borderRadius: BorderRadius.circular(20)),
+      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.03), borderRadius: BorderRadius.circular(20)),
       child: TableCalendar(
         firstDay: DateTime.utc(2020, 1, 1),
-        lastDay: DateTime.utc(2030, 12, 31),
+        lastDay: DateTime.utc(2040, 12, 31),
         focusedDay: _focusedDay,
         calendarFormat: CalendarFormat.month,
         startingDayOfWeek: StartingDayOfWeek.monday,
@@ -341,7 +341,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     return Container(
       margin: const EdgeInsets.all(5),
       decoration: BoxDecoration(
-        color: isSelected ? AppTheme.primaryColor : (isToday ? Colors.white.withOpacity(0.1) : Colors.transparent),
+        color: isSelected ? AppTheme.primaryColor : (isToday ? Colors.white.withValues(alpha: 0.1) : Colors.transparent),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Stack(

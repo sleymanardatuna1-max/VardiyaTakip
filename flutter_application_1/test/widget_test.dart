@@ -1,9 +1,7 @@
-// Vardiya Takip - Temel Widget Testi
-// Not: Uygulama Firebase gerektirdiğinden tam entegrasyon testleri
-// ayrı bir ortamda yapılmalıdır.
+// Vardiya Takip - Temel Birim Testleri
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_application_1/models.dart';
+import 'package:vardiya_takip/models.dart';
 
 void main() {
   test('ShiftCalculator - 12/24 sistemi doğru hesaplıyor', () {
@@ -12,14 +10,39 @@ void main() {
       VardiyaSistemi.sistem12_24,
     );
 
-    // Gün 0 → Gündüz
+    // Gün 0 → Gündüz (12 saat)
     expect(calc.getShiftType(DateTime(2024, 1, 1)), contains('Gündüz'));
-    // Gün 1 → Gece
+    expect(calc.getShiftDuration(DateTime(2024, 1, 1)), 12.0);
+    // Gün 1 → Gece (12 saat)
     expect(calc.getShiftType(DateTime(2024, 1, 2)), contains('Gece'));
-    // Gün 2 → Tatil
+    expect(calc.getShiftDuration(DateTime(2024, 1, 2)), 12.0);
+    // Gün 2 → Tatil (0 saat)
     expect(calc.getShiftType(DateTime(2024, 1, 3)), contains('Tatil'));
+    expect(calc.getShiftDuration(DateTime(2024, 1, 3)), 0.0);
     // Gün 3 → tekrar Gündüz (döngü)
     expect(calc.getShiftType(DateTime(2024, 1, 4)), contains('Gündüz'));
+  });
+
+  test('ShiftCalculator - 12/36 sistemi doğru hesaplıyor', () {
+    final calc = ShiftCalculator(
+      DateTime(2024, 1, 1),
+      VardiyaSistemi.sistem12_36,
+    );
+
+    // Gün 0 → Gündüz (12 saat)
+    expect(calc.getShiftType(DateTime(2024, 1, 1)), contains('Gündüz'));
+    expect(calc.getShiftDuration(DateTime(2024, 1, 1)), 12.0);
+    // Gün 1 → Gece (12 saat)
+    expect(calc.getShiftType(DateTime(2024, 1, 2)), contains('Gece'));
+    expect(calc.getShiftDuration(DateTime(2024, 1, 2)), 12.0);
+    // Gün 2 → Tatil (0 saat)
+    expect(calc.getShiftType(DateTime(2024, 1, 3)), contains('Tatil'));
+    expect(calc.getShiftDuration(DateTime(2024, 1, 3)), 0.0);
+    // Gün 3 → Tatil (0 saat)
+    expect(calc.getShiftType(DateTime(2024, 1, 4)), contains('Tatil'));
+    expect(calc.getShiftDuration(DateTime(2024, 1, 4)), 0.0);
+    // Gün 4 → tekrar Gündüz (döngü)
+    expect(calc.getShiftType(DateTime(2024, 1, 5)), contains('Gündüz'));
   });
 
   test('ShiftCalculator - 24/48 sistemi doğru hesaplıyor', () {
@@ -29,22 +52,43 @@ void main() {
     );
 
     expect(calc.getShiftType(DateTime(2024, 1, 1)), contains('Nöbet'));
+    expect(calc.getShiftDuration(DateTime(2024, 1, 1)), 24.0);
     expect(calc.getShiftType(DateTime(2024, 1, 2)), contains('Tatil'));
+    expect(calc.getShiftDuration(DateTime(2024, 1, 2)), 0.0);
     expect(calc.getShiftType(DateTime(2024, 1, 3)), contains('Tatil'));
+    expect(calc.getShiftDuration(DateTime(2024, 1, 3)), 0.0);
     expect(calc.getShiftType(DateTime(2024, 1, 4)), contains('Nöbet'));
   });
 
-  test('ShiftCalculator - özel döngü doğru çalışıyor', () {
+  test('ShiftCalculator - özel döngü ve gece yarısını aşan saatler doğru çalışıyor', () {
     final calc = ShiftCalculator(
       DateTime(2024, 1, 1),
       VardiyaSistemi.ozelDuzen,
-      ozelDongu: ['Gündüz', 'Gece', 'Tatil', 'Tatil'],
+      ozelDongu: [
+        'Gündüz|08:00-16:00',
+        'Akşam|16:00-00:00',
+        'Gece|20:00-04:00',
+        'Tatil',
+      ],
     );
 
+    // 08:00 - 16:00 -> 8 saat
     expect(calc.getShiftType(DateTime(2024, 1, 1)), contains('Gündüz'));
-    expect(calc.getShiftType(DateTime(2024, 1, 2)), contains('Gece'));
-    expect(calc.getShiftType(DateTime(2024, 1, 3)), contains('Tatil'));
+    expect(calc.getShiftDuration(DateTime(2024, 1, 1)), 8.0);
+
+    // 16:00 - 00:00 -> 8 saat (gece yarısı bitiş)
+    expect(calc.getShiftType(DateTime(2024, 1, 2)), contains('Akşam'));
+    expect(calc.getShiftDuration(DateTime(2024, 1, 2)), 8.0);
+
+    // 20:00 - 04:00 -> 8 saat (gece yarısını aşan)
+    expect(calc.getShiftType(DateTime(2024, 1, 3)), contains('Gece'));
+    expect(calc.getShiftDuration(DateTime(2024, 1, 3)), 8.0);
+
+    // Tatil -> 0 saat
     expect(calc.getShiftType(DateTime(2024, 1, 4)), contains('Tatil'));
-    expect(calc.getShiftType(DateTime(2024, 1, 5)), contains('Gündüz')); // döngü
+    expect(calc.getShiftDuration(DateTime(2024, 1, 4)), 0.0);
+
+    // Gün 5 -> tekrar döngü başı
+    expect(calc.getShiftType(DateTime(2024, 1, 5)), contains('Gündüz'));
   });
 }
