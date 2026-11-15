@@ -24,19 +24,7 @@ void main() async {
   const initializationSettings = InitializationSettings(android: initializationSettingsAndroid);
   await flutterLocalNotificationsPlugin.initialize(initializationSettings);
 
-  // Android 13+ bildirim izni isteği
-  try {
-    final androidPlugin = flutterLocalNotificationsPlugin
-        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-    await androidPlugin?.requestNotificationsPermission();
-  } catch (_) {}
-
   await ShiftService().loadSettings();
-
-  try {
-    await ShiftService().widgetGuncelle();
-    await ShiftService().gelecekBildirimleriKur();
-  } catch (_) {}
 
   runApp(const VardiyaApp()); 
 }
@@ -112,7 +100,8 @@ class _GirisEkraniState extends State<GirisEkrani> {
     setState(() => _yukleniyor = true);
     try {
       await FirebaseAuth.instance.signInAnonymously();
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Misafir girişi hatası (çevrimdışı modda devam ediliyor): $e');
       // Çevrimdışı ilk açılış: Firebase bağlantısı kurulamazsa kullanıcıyı engelleme, yerel modda MainScreen'e geç
       if (mounted) {
         Navigator.of(context).pushReplacement(

@@ -97,7 +97,9 @@ class ShiftService {
     try {
       await flutterLocalNotificationsPlugin.cancelAll();
       await _widgetChannel.invokeMethod('updateWidgetData', {});
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('clearUserData widget/bildirim temizleme hatası: $e');
+    }
   }
 
   Future<void> clearAllData() async {
@@ -112,7 +114,9 @@ class ShiftService {
     try {
       await flutterLocalNotificationsPlugin.cancelAll();
       await _widgetChannel.invokeMethod('updateWidgetData', {});
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('clearAllData widget/bildirim temizleme hatası: $e');
+    }
   }
 
   Future<void> widgetGuncelle() async {
@@ -143,7 +147,7 @@ class ShiftService {
       }
       await _widgetChannel.invokeMethod('updateWidgetData', gelecekVardiyalar);
     } catch (e) {
-      // Widget güncellenemedi — sessizce geç
+      debugPrint('widgetGuncelle hatası: $e');
     }
   }
 
@@ -221,12 +225,47 @@ class ShiftService {
               uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
             );
           }
-        } catch (_) {
-          // Gün bazlı hata
+        } catch (e) {
+          debugPrint('Günlük bildirim planlama hatası (gün $i): $e');
         }
       }
-    } catch (_) {
-      // Genel bildirim hatası
+    } catch (e) {
+      debugPrint('gelecekBildirimleriKur genel hatası: $e');
+    }
+  }
+
+  /// Android 13+ ve sistem bildirim izninin aktif olup olmadığını sorgular.
+  Future<bool> bildirimIzniVarMi() async {
+    try {
+      final androidPlugin = flutterLocalNotificationsPlugin
+          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      final bool? enabled = await androidPlugin?.areNotificationsEnabled();
+      return enabled ?? true;
+    } catch (e) {
+      debugPrint('bildirimIzniVarMi hatası: $e');
+      return true;
+    }
+  }
+
+  /// Bildirim izni talep eder (Android 13+).
+  Future<bool> bildirimIzniniIste() async {
+    try {
+      final androidPlugin = flutterLocalNotificationsPlugin
+          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      final bool? granted = await androidPlugin?.requestNotificationsPermission();
+      return granted ?? false;
+    } catch (e) {
+      debugPrint('bildirimIzniniIste hatası: $e');
+      return false;
+    }
+  }
+
+  /// Kullanıcıyı sistem bildirim ayarlarına yönlendirir.
+  Future<void> bildirimAyarlariniAc() async {
+    try {
+      await _widgetChannel.invokeMethod('openNotificationSettings');
+    } catch (e) {
+      debugPrint('bildirimAyarlariniAc hatası: $e');
     }
   }
 

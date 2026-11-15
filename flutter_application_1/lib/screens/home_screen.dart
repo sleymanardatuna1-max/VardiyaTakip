@@ -148,6 +148,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }
 
       await _s.saveSettings(secilenTarih, VardiyaSistemi.ozelDuzen, cikarilanDongu, donguTekrarEtsin: donguTekrarEtsin);
+      await _s.bildirimIzniniIste();
       _s.widgetGuncelle();
       _s.gelecekBildirimleriKur();
 

@@ -27,7 +27,9 @@ class MainScreenState extends State<MainScreen> {
       final s = ShiftService();
       await s.widgetGuncelle();
       await s.gelecekBildirimleriKur();
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('MainScreen başlangıç güncellemeleri hatası: $e');
+    }
   }
 
   // Çocuk ekranlar state değiştiğinde bunu çağırır

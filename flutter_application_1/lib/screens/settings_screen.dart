@@ -20,9 +20,35 @@ class SettingsScreen extends StatefulWidget {
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObserver {
   bool _scanning = false;
+  bool _bildirimlerAcik = true;
   ShiftService get _s => ShiftService();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _bildirimDurumunuKontrolEt();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _bildirimDurumunuKontrolEt();
+    }
+  }
+
+  Future<void> _bildirimDurumunuKontrolEt() async {
+    final acik = await _s.bildirimIzniVarMi();
+    if (mounted) setState(() => _bildirimlerAcik = acik);
+  }
 
   // --- FOTOĞRAFTAN VARDİYA ÇIKAR ---
   void _scanImage() async {
@@ -86,6 +112,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
       if (selectedDate != null) {
         await _s.saveSettings(selectedDate, VardiyaSistemi.ozelDuzen, newCycle, donguTekrarEtsin: donguTekrarEtsin);
+        await _s.bildirimIzniniIste();
+        _bildirimDurumunuKontrolEt();
         _s.widgetGuncelle();
         _s.gelecekBildirimleriKur();
         widget.onRefresh();
@@ -265,6 +293,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           return;
                         }
                         await _s.saveSettings(geciciTarih, geciciSistem, geciciOzelDongu, donguTekrarEtsin: geciciDonguTekrar);
+                        await _s.bildirimIzniniIste();
+                        _bildirimDurumunuKontrolEt();
                         _s.widgetGuncelle();
                         _s.gelecekBildirimleriKur();
                         widget.onRefresh();
@@ -666,6 +696,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
           // Header
           const Center(child: Text('Vardiya Ayarları', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold))),
           const SizedBox(height: 25),
+
+          // Bildirimler Kapalı Uyarısı
+          if (!_bildirimlerAcik) ...[
+            Container(
+              margin: const EdgeInsets.only(bottom: 15),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.amber.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.notifications_off_rounded, color: Colors.amber, size: 28),
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Bildirimler Kapalı', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.amber, fontSize: 14)),
+                        SizedBox(height: 3),
+                        Text('Vardiya hatırlatıcılarını alabilmek için bildirim izni verin.', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => _s.bildirimAyarlariniAc(),
+                    child: const Text('Ayarlar', style: TextStyle(color: Colors.amber, fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ),
+            ),
+          ],
 
           // Profil Kartı
           Container(

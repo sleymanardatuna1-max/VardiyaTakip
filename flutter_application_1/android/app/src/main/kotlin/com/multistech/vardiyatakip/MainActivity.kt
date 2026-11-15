@@ -15,31 +15,48 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
-            // Dart tarafında ismini updateWidgetData yapmıştık
-            if (call.method == "updateWidgetData") { 
-                // Flutter'dan gelen 30 günlük haritayı karşılıyoruz
-                val data = call.arguments as Map<String, Map<String, String>>
-                
-                // Verileri Android hafızasına kaydediyoruz
-                val prefs = getSharedPreferences("VardiyaWidgetData", Context.MODE_PRIVATE)
-                val editor = prefs.edit()
+            when (call.method) {
+                "updateWidgetData" -> {
+                    val data = call.arguments as Map<String, Map<String, String>>
+                    val prefs = getSharedPreferences("VardiyaWidgetData", Context.MODE_PRIVATE)
+                    val editor = prefs.edit()
 
-                for ((dateKey, info) in data) {
-                    editor.putString("${dateKey}_vardiya", info["vardiya"])
-                    editor.putString("${dateKey}_tur", info["tur"])
+                    for ((dateKey, info) in data) {
+                        editor.putString("${dateKey}_vardiya", info["vardiya"])
+                        editor.putString("${dateKey}_tur", info["tur"])
+                    }
+                    editor.apply()
+
+                    val intent = Intent(this, VardiyaWidgetProvider::class.java)
+                    intent.action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+                    val ids = AppWidgetManager.getInstance(this).getAppWidgetIds(ComponentName(this, VardiyaWidgetProvider::class.java))
+                    intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+                    sendBroadcast(intent)
+
+                    result.success(true)
                 }
-                editor.apply()
-
-                // Widget'ı güncellemesi için tetikliyoruz
-                val intent = Intent(this, VardiyaWidgetProvider::class.java)
-                intent.action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
-                val ids = AppWidgetManager.getInstance(this).getAppWidgetIds(ComponentName(this, VardiyaWidgetProvider::class.java))
-                intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
-                sendBroadcast(intent)
-
-                result.success(true)
-            } else {
-                result.notImplemented()
+                "openNotificationSettings" -> {
+                    try {
+                        val intent = Intent().apply {
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                                action = android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS
+                                putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+                            } else {
+                                action = "android.settings.APP_NOTIFICATION_SETTINGS"
+                                putExtra("app_package", packageName)
+                                putExtra("app_uid", applicationInfo.uid)
+                            }
+                            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                        }
+                        startActivity(intent)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("ERROR", e.message, null)
+                    }
+                }
+                else -> {
+                    result.notImplemented()
+                }
             }
         }
     }
