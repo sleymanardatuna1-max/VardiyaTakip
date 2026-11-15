@@ -29,7 +29,8 @@ class _StatsScreenState extends State<StatsScreen> {
     int workDays = 0;
     int holidays = 0;
     int nightShifts = 0;
-    int totalHours = 0;
+    int nobetCount = 0;
+    double totalHours = 0;
     double totalMesai = 0;
 
     int gunduzCount = 0;
@@ -46,32 +47,29 @@ class _StatsScreenState extends State<StatsScreen> {
         totalMesai += _s.mesaiKayitlari[tarihKey]!;
       }
 
-      if (shift.contains('Tatil') || shift.contains('İstirahat')) {
+      if (shift.contains('Tatil') || shift.contains('İstirahat') || shift.contains('Boş')) {
         holidays++;
         tatilCount++;
       } else {
         workDays++;
-        if (shift.contains('Gündüz')) {
-          gunduzCount++;
-          totalHours += 8;
-        } else if (shift.contains('Akşam')) {
-          aksamCount++;
-          totalHours += 8;
+        double duration = _s.calculator?.getShiftDuration(day) ?? 0.0;
+        totalHours += duration;
+
+        if (shift.contains('Nöbet')) {
+          nobetCount++;
         } else if (shift.contains('Gece')) {
           nightShifts++;
           geceCount++;
-          totalHours += 8;
-        } else if (shift.contains('Nöbet')) {
-          nightShifts++;
-          geceCount++;
-          totalHours += 24;
-        } else {
-          totalHours += 8;
+        } else if (shift.contains('Akşam')) {
+          aksamCount++;
+        } else if (shift.contains('Gündüz')) {
+          gunduzCount++;
         }
       }
     }
 
-    totalHours += totalMesai.toInt();
+    totalHours += totalMesai;
+    String totalHoursText = totalHours % 1 == 0 ? totalHours.toInt().toString() : totalHours.toStringAsFixed(1);
 
     return SafeArea(
       child: ListView(
@@ -111,7 +109,7 @@ class _StatsScreenState extends State<StatsScreen> {
           // 4 İstatistik Kartı
           Row(
             children: [
-              Expanded(child: _buildStatCard(Icons.access_time_rounded, '$totalHours', 'Toplam Çalışma Saati', AppTheme.primaryColor)),
+              Expanded(child: _buildStatCard(Icons.access_time_rounded, totalHoursText, 'Toplam Çalışma Saati', AppTheme.primaryColor)),
               const SizedBox(width: 12),
               Expanded(child: _buildStatCard(Icons.event_available_rounded, '$workDays', 'Çalışma Günü', const Color(0xFF42A5F5))),
             ],
@@ -121,9 +119,17 @@ class _StatsScreenState extends State<StatsScreen> {
             children: [
               Expanded(child: _buildStatCard(Icons.hotel_rounded, '$holidays', 'Tatil Günü', const Color(0xFF66BB6A))),
               const SizedBox(width: 12),
-              Expanded(child: _buildStatCard(Icons.nights_stay_rounded, '$nightShifts', 'Gece Vardiyası', const Color(0xFFAB47BC))),
+              Expanded(child: _buildStatCard(Icons.nights_stay_rounded, '$nightShifts', 'Gece Vardiyası', const Color(0xFF42A5F5))),
             ],
           ),
+          if (nobetCount > 0) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(child: _buildStatCard(Icons.local_hospital_rounded, '$nobetCount', 'Nöbet Sayısı', const Color(0xFFAB47BC))),
+              ],
+            ),
+          ],
 
           // Mesai varsa göster
           if (totalMesai > 0) ...[
@@ -170,13 +176,13 @@ class _StatsScreenState extends State<StatsScreen> {
                         PieChartData(
                           sectionsSpace: 2,
                           centerSpaceRadius: 50,
-                          sections: _buildPieSections(gunduzCount, aksamCount, geceCount, tatilCount),
+                          sections: _buildPieSections(gunduzCount, aksamCount, geceCount, nobetCount, tatilCount),
                         ),
                       ),
                       Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text('$totalHours', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
+                          Text(totalHoursText, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
                           Text('saat', style: TextStyle(fontSize: 12, color: AppTheme.textGray)),
                         ],
                       ),
@@ -195,6 +201,10 @@ class _StatsScreenState extends State<StatsScreen> {
                       const SizedBox(height: 10),
                       _buildLegendPercent('Gece', geceCount, totalDays, const Color(0xFF42A5F5)),
                       const SizedBox(height: 10),
+                      if (nobetCount > 0) ...[
+                        _buildLegendPercent('Nöbet', nobetCount, totalDays, const Color(0xFFAB47BC)),
+                        const SizedBox(height: 10),
+                      ],
                       _buildLegendPercent('Tatil', tatilCount, totalDays, const Color(0xFF66BB6A)),
                     ],
                   ),
@@ -207,8 +217,8 @@ class _StatsScreenState extends State<StatsScreen> {
     );
   }
 
-  List<PieChartSectionData> _buildPieSections(int gunduz, int aksam, int gece, int tatil) {
-    final total = gunduz + aksam + gece + tatil;
+  List<PieChartSectionData> _buildPieSections(int gunduz, int aksam, int gece, int nobet, int tatil) {
+    final total = gunduz + aksam + gece + nobet + tatil;
     if (total == 0) {
       return [PieChartSectionData(value: 1, color: Colors.grey.withOpacity(0.3), showTitle: false, radius: 25)];
     }
@@ -216,6 +226,7 @@ class _StatsScreenState extends State<StatsScreen> {
       if (gunduz > 0) PieChartSectionData(value: gunduz.toDouble(), color: const Color(0xFFFFB74D), showTitle: false, radius: 25),
       if (aksam > 0) PieChartSectionData(value: aksam.toDouble(), color: const Color(0xFFFF8A65), showTitle: false, radius: 25),
       if (gece > 0) PieChartSectionData(value: gece.toDouble(), color: const Color(0xFF42A5F5), showTitle: false, radius: 25),
+      if (nobet > 0) PieChartSectionData(value: nobet.toDouble(), color: const Color(0xFFAB47BC), showTitle: false, radius: 25),
       if (tatil > 0) PieChartSectionData(value: tatil.toDouble(), color: const Color(0xFF66BB6A), showTitle: false, radius: 25),
     ];
   }

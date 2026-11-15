@@ -115,13 +115,18 @@ class _GirisEkraniState extends State<GirisEkrani> {
     setState(() => _yukleniyor = true);
     try {
       await FirebaseAuth.instance.signInAnonymously();
-    } catch (e) {
+    } catch (_) {
+      // Çevrimdışı ilk açılış: Firebase bağlantısı kurulamazsa kullanıcıyı engelleme, yerel modda MainScreen'e geç
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Bağlantı kurulamadı: ${e.toString()}')),
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const MainScreen()),
         );
+        return;
       }
-      setState(() => _yukleniyor = false);
+    } finally {
+      if (mounted) {
+        setState(() => _yukleniyor = false);
+      }
     }
   }
 
@@ -139,7 +144,7 @@ class _GirisEkraniState extends State<GirisEkrani> {
                 const SizedBox(height: 30),
                 const Text("Vardiya Takip", style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 10),
-                const Text("Çalışma günlerinizi buluta kaydedin,\nhiçbir vardiyayı kaçırmayın.", textAlign: TextAlign.center, style: TextStyle(fontSize: 16, color: Colors.white70, height: 1.5)),
+                const Text("Vardiyalarınız bu cihazda saklanır,\nhiçbir vardiyayı kaçırmayın.", textAlign: TextAlign.center, style: TextStyle(fontSize: 16, color: Colors.white70, height: 1.5)),
                 const SizedBox(height: 50),
                 _yukleniyor 
                   ? const CircularProgressIndicator(color: AppTheme.primaryColor)

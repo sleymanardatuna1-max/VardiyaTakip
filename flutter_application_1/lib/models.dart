@@ -76,4 +76,41 @@ class ShiftCalculator {
     String fullShift = getShiftType(targetDate);
     return fullShift.split('\n')[0];
   }
+
+  double getShiftDuration(DateTime targetDate) {
+    String shift = getShiftType(targetDate);
+    if (shift.contains('Tatil') || shift.contains('İstirahat') || shift.contains('Boş')) {
+      return 0.0;
+    }
+
+    if (sistem == VardiyaSistemi.sistem12_24 ||
+        sistem == VardiyaSistemi.sistem12_36 ||
+        sistem == VardiyaSistemi.ikiGunduz_ikiGece_ikiTatil) {
+      return 12.0;
+    }
+
+    if (sistem == VardiyaSistemi.sistem24_48 || shift.contains('Nöbet')) {
+      return 24.0;
+    }
+
+    final match = RegExp(r'(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})').firstMatch(shift);
+    if (match != null) {
+      int h1 = int.parse(match.group(1)!);
+      int m1 = int.parse(match.group(2)!);
+      int h2 = int.parse(match.group(3)!);
+      int m2 = int.parse(match.group(4)!);
+
+      int startMinutes = h1 * 60 + m1;
+      int endMinutes = h2 * 60 + m2;
+
+      if (endMinutes <= startMinutes) {
+        endMinutes += 24 * 60;
+      }
+
+      return (endMinutes - startMinutes) / 60.0;
+    }
+
+    if (shift.contains('Nöbet')) return 24.0;
+    return 8.0;
+  }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -251,19 +252,96 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // --- PDF EXPORT ---
   Future<void> _aylikTakvimiPdfYapVePaylas() async {
     if (_s.calculator == null) return;
-    
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('PDF hazırlanıyor...'), duration: Duration(seconds: 1)),
+
+    DateTime secilenAyTarihi = DateTime(DateTime.now().year, DateTime.now().month, 1);
+
+    final bool? onay = await showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            final aylar = [
+              'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
+              'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'
+            ];
+
+            return AlertDialog(
+              backgroundColor: AppTheme.cardColor,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              title: const Text('PDF Ayı Seçin', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Oluşturmak istediğiniz ay ve yılı seçin:', style: TextStyle(color: Colors.white70, fontSize: 13)),
+                  const SizedBox(height: 20),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.chevron_left, color: Colors.white),
+                        onPressed: () {
+                          setDialogState(() {
+                            secilenAyTarihi = DateTime(secilenAyTarihi.year, secilenAyTarihi.month - 1, 1);
+                          });
+                        },
+                      ),
+                      Text(
+                        '${aylar[secilenAyTarihi.month - 1]} ${secilenAyTarihi.year}',
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.chevron_right, color: Colors.white),
+                        onPressed: () {
+                          setDialogState(() {
+                            secilenAyTarihi = DateTime(secilenAyTarihi.year, secilenAyTarihi.month + 1, 1);
+                          });
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('İptal', style: TextStyle(color: Colors.white70)),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.primaryColor,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('PDF Oluştur'),
+                ),
+              ],
+            );
+          },
+        );
+      },
     );
 
-    final pdf = pw.Document();
-    final font = await PdfGoogleFonts.robotoRegular();
-    final boldFont = await PdfGoogleFonts.robotoBold();
-    final blackFont = await PdfGoogleFonts.robotoBlack();
+    if (onay != true) return;
+    
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('PDF hazırlanıyor...'), duration: Duration(seconds: 1)),
+      );
+    }
 
-    DateTime now = DateTime.now();
-    final int yil = now.year;
-    final int ay = now.month;
+    final pdf = pw.Document();
+
+    final fontData = await rootBundle.load('assets/fonts/roboto-regular.ttf');
+    final boldFontData = await rootBundle.load('assets/fonts/roboto-bold.ttf');
+    final blackFontData = await rootBundle.load('assets/fonts/roboto-black.ttf');
+
+    final font = pw.Font.ttf(fontData);
+    final boldFont = pw.Font.ttf(boldFontData);
+    final blackFont = pw.Font.ttf(blackFontData);
+
+    final int yil = secilenAyTarihi.year;
+    final int ay = secilenAyTarihi.month;
     final int aydakiGunSayisi = DateTime(yil, ay + 1, 0).day;
     final int ilkGunHaftaninGunu = DateTime(yil, ay, 1).weekday;
 
@@ -291,10 +369,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
       PdfColor arkaplan = PdfColors.white;
       PdfColor yaziRengi = PdfColors.black;
 
-      if (kisaVardiya.contains("Gündüz")) { arkaplan = PdfColor.fromHex('#FFE0B2'); yaziRengi = PdfColor.fromHex('#BF360C'); }
-      else if (kisaVardiya.contains("Gece")) { arkaplan = PdfColor.fromHex('#C5CAE9'); yaziRengi = PdfColor.fromHex('#1A237E'); }
-      else if (kisaVardiya.contains("Nöbet")) { arkaplan = PdfColor.fromHex('#E1BEE7'); yaziRengi = PdfColor.fromHex('#311B92'); }
-      else if (kisaVardiya.contains("Tatil")) { arkaplan = PdfColor.fromHex('#C8E6C9'); yaziRengi = PdfColor.fromHex('#1B5E20'); }
+      if (kisaVardiya.contains("Gündüz")) {
+        arkaplan = PdfColor.fromHex('#FFE0B2');
+        yaziRengi = PdfColor.fromHex('#BF360C');
+      } else if (kisaVardiya.contains("Akşam")) {
+        arkaplan = PdfColor.fromHex('#FFCCBC');
+        yaziRengi = PdfColor.fromHex('#D84315');
+      } else if (kisaVardiya.contains("Gece")) {
+        arkaplan = PdfColor.fromHex('#C5CAE9');
+        yaziRengi = PdfColor.fromHex('#1A237E');
+      } else if (kisaVardiya.contains("Nöbet")) {
+        arkaplan = PdfColor.fromHex('#EDE7F6');
+        yaziRengi = PdfColor.fromHex('#4A148C');
+      } else if (kisaVardiya.contains("Tatil") || kisaVardiya.contains("İstirahat")) {
+        arkaplan = PdfColor.fromHex('#C8E6C9');
+        yaziRengi = PdfColor.fromHex('#1B5E20');
+      }
 
       suAnkiHafta.add(pw.Container(
         height: 65,
@@ -317,7 +407,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
 
     if (suAnkiHafta.isNotEmpty) {
-      while (suAnkiHafta.length < 7) suAnkiHafta.add(pw.Container(color: PdfColors.grey100));
+      while (suAnkiHafta.length < 7) {
+        suAnkiHafta.add(pw.Container(color: PdfColors.grey100));
+      }
       satirlar.add(pw.TableRow(children: suAnkiHafta));
     }
 
@@ -529,7 +621,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           // Google Hesap Bağlama
           if (isAnonymous)
-            _buildSettingsTile(Icons.cloud_sync, 'Verilerini Güvenceye Al', 'Google hesabını bağla', Colors.greenAccent, _googleHesabiniBagla),
+            _buildSettingsTile(Icons.account_circle_outlined, 'Google Hesabı Bağla', 'Profilinizi bağlayın', Colors.greenAccent, _googleHesabiniBagla),
 
           // Fotoğraf Tara
           _buildSettingsTile(
@@ -707,9 +799,19 @@ class _MaasHesaplaSayfasiState extends State<MaasHesaplaSayfasi> {
 
   double _toplamHesapla() {
     double toplamSaat = 0;
-    for (double saat in widget.mesaiKayitlari.values) {
-      toplamSaat += saat;
-    }
+    final now = DateTime.now();
+
+    widget.mesaiKayitlari.forEach((key, saat) {
+      final parts = key.split('-');
+      if (parts.length >= 2) {
+        final year = int.tryParse(parts[0]);
+        final month = int.tryParse(parts[1]);
+        if (year == now.year && month == now.month) {
+          toplamSaat += saat;
+        }
+      }
+    });
+
     return toplamSaat * _saatlikUcret * _mesaiCarpan;
   }
 

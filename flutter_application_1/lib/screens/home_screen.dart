@@ -202,16 +202,17 @@ class _HomeScreenState extends State<HomeScreen> {
 
     // Bu hafta kaç vardiya
     int haftaVardiya = 0;
-    int haftaSaat = 0;
+    double haftaSaat = 0;
     DateTime haftaBasi = now.subtract(Duration(days: now.weekday - 1));
     for (int i = 0; i < 7; i++) {
       DateTime g = haftaBasi.add(Duration(days: i));
       String v = _s.calculator?.getShiftType(g) ?? '';
-      if (!v.contains('Tatil') && !v.contains('İstirahat')) {
+      if (!v.contains('Tatil') && !v.contains('İstirahat') && !v.contains('Boş')) {
         haftaVardiya++;
-        haftaSaat += 8;
+        haftaSaat += _s.calculator?.getShiftDuration(g) ?? 0.0;
       }
     }
+    String haftaSaatText = haftaSaat % 1 == 0 ? haftaSaat.toInt().toString() : haftaSaat.toStringAsFixed(1);
 
     return SafeArea(
       child: ListView(
@@ -265,7 +266,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     const Icon(Icons.cloud_sync, color: Colors.amber, size: 20),
                     const SizedBox(width: 10),
                     const Expanded(
-                      child: Text('Verilerini güvenceye al • Google hesabını bağla', style: TextStyle(color: Colors.amber, fontSize: 13, fontWeight: FontWeight.w600)),
+                      child: Text('Vardiyalarınız bu cihazda saklanır • Google hesabını bağla', style: TextStyle(color: Colors.amber, fontSize: 13, fontWeight: FontWeight.w600)),
                     ),
                     const Icon(Icons.arrow_forward_ios, color: Colors.amber, size: 14),
                   ],
@@ -361,7 +362,7 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               Expanded(child: _bilgiKutusu('$haftaVardiya vardiya', 'Bu hafta')),
               const SizedBox(width: 10),
-              Expanded(child: _bilgiKutusu('$haftaSaat saat', 'Bu hafta')),
+              Expanded(child: _bilgiKutusu('$haftaSaatText saat', 'Bu hafta')),
             ],
           ),
           const SizedBox(height: 20),
@@ -371,7 +372,7 @@ class _HomeScreenState extends State<HomeScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text('Bu Hafta', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-              Text('$haftaVardiya vardiya • $haftaSaat saat', style: TextStyle(color: AppTheme.textGray, fontSize: 12)),
+              Text('$haftaVardiya vardiya • $haftaSaatText saat', style: TextStyle(color: AppTheme.textGray, fontSize: 12)),
             ],
           ),
           const SizedBox(height: 10),
