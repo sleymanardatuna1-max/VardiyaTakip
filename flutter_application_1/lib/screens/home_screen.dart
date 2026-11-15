@@ -7,6 +7,7 @@ import '../theme.dart';
 import '../services/shift_service.dart';
 import '../services/ai_service.dart';
 import '../models.dart';
+import '../constants.dart';
 
 class HomeScreen extends StatefulWidget {
   final VoidCallback onRefresh;
@@ -30,9 +31,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _googleHesabiniBagla() async {
     try {
-      final GoogleSignInAccount? googleUser = await GoogleSignIn(
-        serverClientId: '1027627935829-vajhmctdd2noeteftldcr7qcmvaq4h0q.apps.googleusercontent.com',
-      ).signIn();
+      final GoogleSignInAccount? googleUser = await getGoogleSignIn().signIn();
       if (googleUser == null) return;
       final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
       final credential = GoogleAuthProvider.credential(
@@ -62,7 +61,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Bir hata oluştu.'), backgroundColor: Colors.redAccent),
+          SnackBar(content: Text(getAuthErrorMessage(e)), backgroundColor: Colors.redAccent),
         );
       }
     }

@@ -10,6 +10,7 @@ import 'package:timezone/timezone.dart' as tz;
 import 'theme.dart';
 import 'main_screen.dart';
 import 'services/shift_service.dart';
+import 'constants.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -86,7 +87,7 @@ class _GirisEkraniState extends State<GirisEkrani> {
   Future<void> _googleIleGirisYap() async {
     setState(() => _yukleniyor = true);
     try {
-      final GoogleSignInAccount? googleUser = await GoogleSignIn().signIn();
+      final GoogleSignInAccount? googleUser = await getGoogleSignIn().signIn();
       if (googleUser == null) {
         setState(() => _yukleniyor = false);
         return;
@@ -100,7 +101,7 @@ class _GirisEkraniState extends State<GirisEkrani> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Giriş başarısız oldu: ${e.toString()}')),
+          SnackBar(content: Text(getAuthErrorMessage(e))),
         );
       }
       setState(() => _yukleniyor = false);

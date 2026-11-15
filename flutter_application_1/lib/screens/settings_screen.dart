@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../models.dart';
 import '../services/shift_service.dart';
 import '../services/ai_service.dart';
+import '../constants.dart';
 
 class SettingsScreen extends StatefulWidget {
   final VoidCallback onRefresh;
@@ -488,9 +489,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // --- GOOGLE HESABI BAĞLA ---
   Future<void> _googleHesabiniBagla() async {
     try {
-      final GoogleSignInAccount? googleUser = await GoogleSignIn(
-        serverClientId: '1027627935829-vajhmctdd2noeteftldcr7qcmvaq4h0q.apps.googleusercontent.com',
-      ).signIn();
+      final GoogleSignInAccount? googleUser = await getGoogleSignIn().signIn();
       if (googleUser == null) return;
       final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
       final credential = GoogleAuthProvider.credential(accessToken: googleAuth.accessToken, idToken: googleAuth.idToken);
@@ -505,7 +504,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }
       setState(() {});
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: ${e.toString()}'), backgroundColor: Colors.redAccent));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(getAuthErrorMessage(e)), backgroundColor: Colors.redAccent));
     }
   }
 
@@ -547,7 +546,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     await _s.clearUserData();
     await FirebaseAuth.instance.signOut();
-    await GoogleSignIn().signOut();
+    await getGoogleSignIn().signOut();
     widget.onRefresh();
   }
 
@@ -589,9 +588,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           await user.delete();
         } on FirebaseAuthException catch (e) {
           if (e.code == 'requires-recent-login') {
-            final GoogleSignIn googleSignIn = GoogleSignIn(
-              serverClientId: '1027627935829-vajhmctdd2noeteftldcr7qcmvaq4h0q.apps.googleusercontent.com',
-            );
+            final GoogleSignIn googleSignIn = getGoogleSignIn();
             final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
             if (googleUser == null) return;
             final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
@@ -608,7 +605,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }
 
       await _s.clearAllData();
-      await GoogleSignIn().signOut();
+      await getGoogleSignIn().signOut();
       widget.onRefresh();
 
       if (mounted) {
@@ -619,7 +616,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Hesap silinirken bir hata oluştu.'), backgroundColor: Colors.redAccent),
+          SnackBar(content: Text(getAuthErrorMessage(e)), backgroundColor: Colors.redAccent),
         );
       }
     }
