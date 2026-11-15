@@ -488,6 +488,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   // --- GOOGLE HESABI BAĞLA ---
   Future<void> _googleHesabiniBagla() async {
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Önce internete bağlanıp misafir girişi yapmalısınız.'),
+            backgroundColor: Colors.orangeAccent,
+          ),
+        );
+      }
+      return;
+    }
+
     try {
       final GoogleSignInAccount? googleUser = await getGoogleSignIn().signIn();
       if (googleUser == null) return;
@@ -516,7 +529,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // --- HESAPTAN ÇIKIŞ YAP ---
   Future<void> _cikisYap() async {
     final user = FirebaseAuth.instance.currentUser;
-    final bool isAnonymous = user?.isAnonymous ?? true;
+    final bool isAnonymous = user == null || user.isAnonymous;
 
     if (isAnonymous) {
       final bool? onay = await showDialog<bool>(
@@ -545,15 +558,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
 
     await _s.clearUserData();
-    await FirebaseAuth.instance.signOut();
-    await getGoogleSignIn().signOut();
+    try {
+      await FirebaseAuth.instance.signOut();
+    } catch (_) {}
+    try {
+      await getGoogleSignIn().signOut();
+    } catch (_) {}
     widget.onRefresh();
   }
 
   // --- HESABI SİL ---
   Future<void> _hesabiSil() async {
     final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
 
     final bool? onay = await showDialog<bool>(
       context: context,
@@ -579,6 +595,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
 
     if (onay != true) return;
+
+    // Yerel mod (çevrimdışı / currentUser == null)
+    if (user == null) {
+      await _s.clearAllData();
+      try {
+        await getGoogleSignIn().signOut();
+      } catch (_) {}
+      widget.onRefresh();
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Cihazdaki tüm verileriniz silindi.')),
+        );
+      }
+      return;
+    }
 
     try {
       if (user.isAnonymous) {

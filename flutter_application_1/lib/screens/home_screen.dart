@@ -30,6 +30,19 @@ class _HomeScreenState extends State<HomeScreen> {
   ShiftService get _s => ShiftService();
 
   Future<void> _googleHesabiniBagla() async {
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Önce internete bağlanıp misafir girişi yapmalısınız.'),
+            backgroundColor: Colors.orangeAccent,
+          ),
+        );
+      }
+      return;
+    }
+
     try {
       final GoogleSignInAccount? googleUser = await getGoogleSignIn().signIn();
       if (googleUser == null) return;
