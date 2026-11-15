@@ -27,7 +27,19 @@ void main() async {
   const initializationSettings = InitializationSettings(android: initializationSettingsAndroid);
   await flutterLocalNotificationsPlugin.initialize(initializationSettings);
 
+  // Android 13+ bildirim izni isteği
+  try {
+    final androidPlugin = flutterLocalNotificationsPlugin
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    await androidPlugin?.requestNotificationsPermission();
+  } catch (_) {}
+
   await ShiftService().loadSettings();
+
+  try {
+    await ShiftService().widgetGuncelle();
+    await ShiftService().gelecekBildirimleriKur();
+  } catch (_) {}
 
   runApp(const VardiyaApp()); 
 }

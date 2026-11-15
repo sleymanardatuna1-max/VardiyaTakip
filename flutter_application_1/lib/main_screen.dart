@@ -3,6 +3,7 @@ import 'package:flutter_application_1/screens/home_screen.dart';
 import 'package:flutter_application_1/screens/calendar_screen.dart';
 import 'package:flutter_application_1/screens/stats_screen.dart';
 import 'package:flutter_application_1/screens/settings_screen.dart';
+import 'package:flutter_application_1/services/shift_service.dart';
 import 'package:flutter_application_1/theme.dart';
 
 class MainScreen extends StatefulWidget {
@@ -14,6 +15,20 @@ class MainScreen extends StatefulWidget {
 
 class MainScreenState extends State<MainScreen> {
   int _currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _baslangicGuncellemeleri();
+  }
+
+  Future<void> _baslangicGuncellemeleri() async {
+    try {
+      final s = ShiftService();
+      await s.widgetGuncelle();
+      await s.gelecekBildirimleriKur();
+    } catch (_) {}
+  }
 
   // Çocuk ekranlar state değiştiğinde bunu çağırır
   void refreshAll() {

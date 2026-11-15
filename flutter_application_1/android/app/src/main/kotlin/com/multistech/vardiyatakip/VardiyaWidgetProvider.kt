@@ -8,19 +8,27 @@ import android.content.Context
 import android.content.Intent
 import android.widget.RemoteViews
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
 class VardiyaWidgetProvider : AppWidgetProvider() {
 
-    // EKLENEN KISIM: Gece 00:00'da gün değişimini yakalar ve widget'ı tetikler
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == Intent.ACTION_DATE_CHANGED || intent.action == Intent.ACTION_TIMEZONE_CHANGED) {
+        val action = intent.action
+        if (action == Intent.ACTION_DATE_CHANGED ||
+            action == Intent.ACTION_TIMEZONE_CHANGED ||
+            action == Intent.ACTION_BOOT_COMPLETED ||
+            action == ACTION_MIDNIGHT_UPDATE
+        ) {
             val appWidgetManager = AppWidgetManager.getInstance(context)
             val componentName = ComponentName(context, VardiyaWidgetProvider::class.java)
             val appWidgetIds = appWidgetManager.getAppWidgetIds(componentName)
-            onUpdate(context, appWidgetManager, appWidgetIds)
+            if (appWidgetIds != null && appWidgetIds.isNotEmpty()) {
+                onUpdate(context, appWidgetManager, appWidgetIds)
+            }
+            scheduleMidnightAlarm(context)
         }
     }
 
@@ -28,18 +36,64 @@ class VardiyaWidgetProvider : AppWidgetProvider() {
         for (appWidgetId in appWidgetIds) {
             updateAppWidget(context, appWidgetManager, appWidgetId)
         }
+        scheduleMidnightAlarm(context)
+    }
+
+    override fun onEnabled(context: Context) {
+        super.onEnabled(context)
+        scheduleMidnightAlarm(context)
     }
 
     companion object {
+        const val ACTION_MIDNIGHT_UPDATE = "com.multistech.vardiyatakip.MIDNIGHT_UPDATE"
+
+        fun scheduleMidnightAlarm(context: Context) {
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? android.app.AlarmManager ?: return
+            val intent = Intent(context, VardiyaWidgetProvider::class.java).apply {
+                action = ACTION_MIDNIGHT_UPDATE
+            }
+            val pendingIntent = PendingIntent.getBroadcast(
+                context,
+                1001,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            val calendar = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 5)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+                if (timeInMillis <= System.currentTimeMillis()) {
+                    add(Calendar.DAY_OF_YEAR, 1)
+                }
+            }
+
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+                    alarmManager.setAndAllowWhileIdle(
+                        android.app.AlarmManager.RTC_WAKEUP,
+                        calendar.timeInMillis,
+                        pendingIntent
+                    )
+                } else {
+                    alarmManager.set(
+                        android.app.AlarmManager.RTC_WAKEUP,
+                        calendar.timeInMillis,
+                        pendingIntent
+                    )
+                }
+            } catch (e: Exception) {
+                // Güvenlik veya kısıtlama istisnası durumunda sessizce geç
+            }
+        }
+
         fun updateAppWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
-            // EKLENEN KISIM: Bugünün tarihini (Örn: 2026-05-24) formatında alıyoruz
-            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
             val bugunStr = sdf.format(Date())
 
-            // EKLENEN KISIM: 30 günlük listemizin olduğu yeni hafızaya bağlanıyoruz
             val prefs = context.getSharedPreferences("VardiyaWidgetData", Context.MODE_PRIVATE)
             
-            // Bugünün tarihine denk gelen vardiyayı çekiyoruz
             val vardiyaText = prefs.getString("${bugunStr}_vardiya", "Hesaplanıyor...") ?: "Hesaplanıyor..."
             val vardiyaTuru = prefs.getString("${bugunStr}_tur", "tatil") ?: "tatil"
 
@@ -48,6 +102,7 @@ class VardiyaWidgetProvider : AppWidgetProvider() {
             // Kısa vardiya adı
             val kisaAd = when {
                 vardiyaTuru.contains("gunduz") -> "☀️ Gündüz"
+                vardiyaTuru.contains("aksam") -> "🌇 Akşam"
                 vardiyaTuru.contains("gece") -> "🌙 Gece"
                 vardiyaTuru.contains("nobet") -> "🏥 Nöbet"
                 else -> "🌿 Tatil"
@@ -56,6 +111,7 @@ class VardiyaWidgetProvider : AppWidgetProvider() {
             // Renk (hex string → Color)
             val bgColor = when {
                 vardiyaTuru.contains("gunduz") -> android.graphics.Color.parseColor("#FF6B35")
+                vardiyaTuru.contains("aksam") -> android.graphics.Color.parseColor("#FF8A65")
                 vardiyaTuru.contains("gece") -> android.graphics.Color.parseColor("#1A1A2E")
                 vardiyaTuru.contains("nobet") -> android.graphics.Color.parseColor("#5E35B1")
                 else -> android.graphics.Color.parseColor("#2C3E50")

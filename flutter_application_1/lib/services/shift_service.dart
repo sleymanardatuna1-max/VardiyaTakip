@@ -101,15 +101,20 @@ class ShiftService {
     try {
       Map<String, dynamic> gelecekVardiyalar = {};
       DateTime bugun = DateTime.now();
-      for (int i = 0; i < 30; i++) {
+      for (int i = 0; i < 60; i++) {
         DateTime hedef = bugun.add(Duration(days: i));
         String tarihKey = "${hedef.year}-${hedef.month.toString().padLeft(2, '0')}-${hedef.day.toString().padLeft(2, '0')}";
         String vardiyaMetni = calculator!.getShiftType(hedef);
         String tur = 'tatil';
-        if (vardiyaMetni.contains('Gündüz')) tur = 'gunduz';
-        else if (vardiyaMetni.contains('Akşam')) tur = 'aksam';
-        else if (vardiyaMetni.contains('Gece')) tur = 'gece';
-        else if (vardiyaMetni.contains('Nöbet')) tur = 'nobet';
+        if (vardiyaMetni.contains('Gündüz')) {
+          tur = 'gunduz';
+        } else if (vardiyaMetni.contains('Akşam')) {
+          tur = 'aksam';
+        } else if (vardiyaMetni.contains('Gece')) {
+          tur = 'gece';
+        } else if (vardiyaMetni.contains('Nöbet')) {
+          tur = 'nobet';
+        }
         gelecekVardiyalar[tarihKey] = {
           'vardiya': vardiyaMetni.replaceAll('\n', ' '),
           'tur': tur
@@ -122,43 +127,85 @@ class ShiftService {
   }
 
   Future<void> gelecekBildirimleriKur() async {
-    await flutterLocalNotificationsPlugin.cancelAll();
-    if (calculator == null) return;
+    try {
+      await flutterLocalNotificationsPlugin.cancelAll();
+      if (calculator == null) return;
 
-    for (int i = 0; i < 7; i++) {
-      DateTime kontrolGunu = DateTime.now().add(Duration(days: i));
-      String vardiya = calculator!.getShiftType(kontrolGunu);
+      final timeRegex = RegExp(r'(\d{1,2}):(\d{2})');
 
-      if (!vardiya.contains("Tatil")) {
-        int baslangicSaati = vardiya.contains("Gündüz") ? 8 : 20;
-        if (vardiya.contains("Nöbet")) baslangicSaati = 8;
+      for (int i = 0; i < 14; i++) {
+        try {
+          DateTime kontrolGunu = DateTime.now().add(Duration(days: i));
+          String vardiya = calculator!.getShiftType(kontrolGunu);
 
-        DateTime bildirimZamani = DateTime(
-          kontrolGunu.year,
-          kontrolGunu.month,
-          kontrolGunu.day,
-          baslangicSaati
-        ).subtract(const Duration(hours: 2));
+          if (vardiya.contains("Tatil") || vardiya.contains("Boş") || vardiya.contains("İstirahat")) {
+            continue;
+          }
 
-        if (bildirimZamani.isAfter(DateTime.now())) {
-          await flutterLocalNotificationsPlugin.zonedSchedule(
-            i,
-            'Vardiya Hatırlatıcı',
-            '$vardiya vardiyanız 2 saat sonra başlıyor!',
-            tz.TZDateTime.from(bildirimZamani, tz.local),
-            const NotificationDetails(
-              android: AndroidNotificationDetails(
-                'vardiya_kanali',
-                'Vardiya Bildirimleri',
-                importance: Importance.max,
-                priority: Priority.high,
-              ),
-            ),
-            androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-            uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+          int? baslangicSaat;
+          int? baslangicDakika;
+
+          final match = timeRegex.firstMatch(vardiya);
+          if (match != null) {
+            baslangicSaat = int.tryParse(match.group(1)!);
+            baslangicDakika = int.tryParse(match.group(2)!);
+          }
+
+          if (baslangicSaat == null || baslangicDakika == null) {
+            if (vardiya.contains("Nöbet")) {
+              baslangicSaat = 8;
+              baslangicDakika = 0;
+            } else if (vardiya.contains("Gündüz")) {
+              baslangicSaat = 8;
+              baslangicDakika = 0;
+            } else if (vardiya.contains("Akşam")) {
+              baslangicSaat = 16;
+              baslangicDakika = 0;
+            } else if (vardiya.contains("Gece")) {
+              baslangicSaat = 20;
+              baslangicDakika = 0;
+            } else {
+              continue;
+            }
+          }
+
+          // Vardiya başlangıç zamanı
+          DateTime vardiyaBaslangici = DateTime(
+            kontrolGunu.year,
+            kontrolGunu.month,
+            kontrolGunu.day,
+            baslangicSaat,
+            baslangicDakika,
           );
+
+          // Bildirim 2 saat önce (gece 00:00 başlıyorsa bir önceki gün 22:00'a kayar)
+          DateTime bildirimZamani = vardiyaBaslangici.subtract(const Duration(hours: 2));
+
+          if (bildirimZamani.isAfter(DateTime.now())) {
+            String temizVardiya = vardiya.replaceAll('\n', ' ');
+            await flutterLocalNotificationsPlugin.zonedSchedule(
+              i,
+              'Vardiya Hatırlatıcı',
+              '$temizVardiya vardiyanız 2 saat sonra başlıyor!',
+              tz.TZDateTime.from(bildirimZamani, tz.local),
+              const NotificationDetails(
+                android: AndroidNotificationDetails(
+                  'vardiya_kanali',
+                  'Vardiya Bildirimleri',
+                  importance: Importance.max,
+                  priority: Priority.high,
+                ),
+              ),
+              androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+              uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+            );
+          }
+        } catch (_) {
+          // Gün bazlı hata
         }
       }
+    } catch (_) {
+      // Genel bildirim hatası
     }
   }
 
