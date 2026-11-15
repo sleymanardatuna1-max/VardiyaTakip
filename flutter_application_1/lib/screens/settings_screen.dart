@@ -46,7 +46,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         context: context,
         initialDate: DateTime.now(),
         firstDate: DateTime(2023),
-        lastDate: DateTime(2030),
+        lastDate: DateTime(2040),
         helpText: 'VARDIYANIN BAŞLADIĞI İLK GÜNÜ SEÇİN',
         cancelText: 'İPTAL',
         confirmText: 'TAKVİME UYGULA',
@@ -63,7 +63,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
           );
         }
       }
-    } catch (_) {
+    } on AIServiceException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message), backgroundColor: Colors.red),
+        );
+      }
+    } catch (e, st) {
+      debugPrint('SettingsScreen Fotoğraf Tarama Hatası: $e\n$st');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Fotoğraf analiz edilemedi, daha net bir fotoğraf deneyin.'), backgroundColor: Colors.red),
@@ -624,14 +631,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _buildSettingsTile(Icons.account_circle_outlined, 'Google Hesabı Bağla', 'Profilinizi bağlayın', Colors.greenAccent, _googleHesabiniBagla),
 
           // Fotoğraf Tara
-          _buildSettingsTile(
-            Icons.camera_alt_rounded,
-            'Çizelge Fotoğrafını Tara',
-            'Fotoğraftaki vardiyalarını otomatik olarak oluştur.',
-            AppTheme.primaryColor,
-            _scanning ? null : _scanImage,
-            trailing: _scanning ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: AppTheme.primaryColor, strokeWidth: 2)) : null,
-          ),
+          if (AIService.isAvailable)
+            _buildSettingsTile(
+              Icons.camera_alt_rounded,
+              'Çizelge Fotoğrafını Tara',
+              'Fotoğraftaki vardiyalarını otomatik olarak oluştur.',
+              AppTheme.primaryColor,
+              _scanning ? null : _scanImage,
+              trailing: _scanning ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: AppTheme.primaryColor, strokeWidth: 2)) : null,
+            ),
 
           // Vardiya Sistemi Ayarla
           _buildSettingsTile(Icons.tune_rounded, 'Vardiya Sistemini Seç', 'Döngünüzü düzenleyin', const Color(0xFF42A5F5), _ayarlariAc),

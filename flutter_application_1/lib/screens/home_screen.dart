@@ -117,7 +117,14 @@ class _HomeScreenState extends State<HomeScreen> {
           const SnackBar(content: Text('Takvim fotoğraftan başarıyla oluşturuldu!'), backgroundColor: Colors.green),
         );
       }
-    } catch (_) {
+    } on AIServiceException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message), backgroundColor: Colors.red),
+        );
+      }
+    } catch (e, st) {
+      debugPrint('HomeScreen Fotoğraf Tarama Hatası: $e\n$st');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Fotoğraf analiz edilemedi, daha net bir fotoğraf deneyin.'), backgroundColor: Colors.red),
@@ -280,45 +287,48 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 25),
 
           // --- FOTOĞRAF TARA KARTI ---
-          GestureDetector(
-            onTap: _fotoAnalizEdiliyor ? null : _fotograftanVardiyaCikar,
-            child: Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [AppTheme.primaryColor.withValues(alpha: 0.15), AppTheme.primaryColor.withValues(alpha: 0.05)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+          if (AIService.isAvailable) ...[
+            GestureDetector(
+              onTap: _fotoAnalizEdiliyor ? null : _fotograftanVardiyaCikar,
+              child: Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [AppTheme.primaryColor.withValues(alpha: 0.15), AppTheme.primaryColor.withValues(alpha: 0.05)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: AppTheme.primaryColor.withValues(alpha: 0.3)),
                 ),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppTheme.primaryColor.withValues(alpha: 0.3)),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(color: AppTheme.primaryColor.withValues(alpha: 0.2), shape: BoxShape.circle),
-                    child: _fotoAnalizEdiliyor
-                        ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: AppTheme.primaryColor, strokeWidth: 2))
-                        : const Icon(Icons.camera_alt_rounded, color: AppTheme.primaryColor, size: 24),
-                  ),
-                  const SizedBox(width: 15),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Vardiya planını fotoğrafla', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white)),
-                        SizedBox(height: 5),
-                        Text('Çizelgeni tara, vardiyalarını otomatik olarak takvime ekle.', style: TextStyle(fontSize: 12, color: Colors.white70)),
-                      ],
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(color: AppTheme.primaryColor.withValues(alpha: 0.2), shape: BoxShape.circle),
+                      child: _fotoAnalizEdiliyor
+                          ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(color: AppTheme.primaryColor, strokeWidth: 2))
+                          : const Icon(Icons.camera_alt_rounded, color: AppTheme.primaryColor, size: 24),
                     ),
-                  ),
-                  const Icon(Icons.arrow_forward_ios, color: Colors.white54, size: 16),
-                ],
+                    const SizedBox(width: 15),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Vardiya planını fotoğrafla', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white)),
+                          SizedBox(height: 5),
+                          Text('Çizelgeni tara, vardiyalarını otomatik olarak takvime ekle.', style: TextStyle(fontSize: 12, color: Colors.white70)),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.arrow_forward_ios, color: Colors.white54, size: 16),
+                  ],
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 30),
+            const SizedBox(height: 30),
+          ] else
+            const SizedBox(height: 10),
 
           // --- BUGÜN ---
           const Text('Bugün', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.white)),
