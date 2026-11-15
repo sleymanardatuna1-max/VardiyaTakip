@@ -1,7 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
+import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
@@ -10,12 +13,39 @@ import 'package:timezone/timezone.dart' as tz;
 import 'theme.dart';
 import 'main_screen.dart';
 import 'services/shift_service.dart';
+import 'services/ai_service.dart';
 import 'constants.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  // App Check: Debug modunda debug provider, release modunda Play Integrity
+  try {
+    await FirebaseAppCheck.instance.activate(
+      providerAndroid: kDebugMode ? AndroidDebugProvider() : AndroidPlayIntegrityProvider(),
+    );
+  } catch (e) {
+    debugPrint('App Check etkinleştirme hatası: $e');
+  }
+
+  // Firebase Remote Config: Gemini model ve özellik kontrolü
+  try {
+    final remoteConfig = FirebaseRemoteConfig.instance;
+    await remoteConfig.setDefaults(const {
+      'gemini_model': 'gemini-2.5-flash',
+      'ai_enabled': true,
+    });
+    await remoteConfig.setConfigSettings(RemoteConfigSettings(
+      fetchTimeout: const Duration(seconds: 10),
+      minimumFetchInterval: kDebugMode ? const Duration(minutes: 1) : const Duration(hours: 1),
+    ));
+    await remoteConfig.fetchAndActivate();
+    AIService.setupFromRemoteConfig(remoteConfig);
+  } catch (e) {
+    debugPrint('Remote Config başlatma hatası: $e');
+  }
   
   tz.initializeTimeZones(); 
   tz.setLocalLocation(tz.getLocation('Europe/Istanbul')); 
