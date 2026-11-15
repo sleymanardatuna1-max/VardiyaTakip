@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -31,7 +30,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _googleHesabiniBagla() async {
     try {
-      final GoogleSignInAccount? googleUser = await GoogleSignIn().signIn();
+      final GoogleSignInAccount? googleUser = await GoogleSignIn(
+        serverClientId: '1027627935829-vajhmctdd2noeteftldcr7qcmvaq4h0q.apps.googleusercontent.com',
+      ).signIn();
       if (googleUser == null) return;
       final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
       final credential = GoogleAuthProvider.credential(
@@ -78,7 +79,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       if (cikarilanDongu.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Vardiya döngüsü anlaşılamadı. Daha net bir fotoğraf seçin.')),
+          const SnackBar(content: Text('Fotoğraf analiz edilemedi, daha net bir fotoğraf deneyin.')),
         );
         setState(() => _fotoAnalizEdiliyor = false);
         return;
@@ -114,10 +115,10 @@ class _HomeScreenState extends State<HomeScreen> {
           const SnackBar(content: Text('Takvim fotoğraftan başarıyla oluşturuldu!'), backgroundColor: Colors.green),
         );
       }
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Hata: $e'), backgroundColor: Colors.red),
+          const SnackBar(content: Text('Fotoğraf analiz edilemedi, daha net bir fotoğraf deneyin.'), backgroundColor: Colors.red),
         );
       }
     } finally {

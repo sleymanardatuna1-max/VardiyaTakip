@@ -39,10 +39,10 @@
               "client_type": 3
             },
             {
-              "client_id": "1027627935829-srk8iibsfib2s74tilpc0n5egplhh4sb.apps.googleusercontent.com",
+              "client_id": "1027627935829-mriq5g63e4ebultibo0dcas520d79avj.apps.googleusercontent.com",
               "client_type": 2,
               "ios_info": {
-                "bundle_id": "com.example.flutterApplication1"
+                "bundle_id": "com.multistech.vardiyatakip"
               }
             }
           ]
@@ -58,6 +58,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "1027627935829-bgap6thhur5pb80tpneafgtcru311saa.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.multistech.vardiyatakip",
+            "certificate_hash": "30f768e5af9bf2337f18c5445af7fee123898e29"
+          }
+        },
+        {
           "client_id": "1027627935829-vajhmctdd2noeteftldcr7qcmvaq4h0q.apps.googleusercontent.com",
           "client_type": 3
         }
@@ -75,10 +83,10 @@
               "client_type": 3
             },
             {
-              "client_id": "1027627935829-srk8iibsfib2s74tilpc0n5egplhh4sb.apps.googleusercontent.com",
+              "client_id": "1027627935829-mriq5g63e4ebultibo0dcas520d79avj.apps.googleusercontent.com",
               "client_type": 2,
               "ios_info": {
-                "bundle_id": "com.example.flutterApplication1"
+                "bundle_id": "com.multistech.vardiyatakip"
               }
             }
           ]
@@ -94,6 +102,22 @@
       },
       "oauth_client": [
         {
+          "client_id": "1027627935829-0rmg0emft69i92ubu34huuujardhn0vl.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.simyatech.vardiyatakip",
+            "certificate_hash": "cc7e02ce8ee749f7bfc18f000561b28305b91dd2"
+          }
+        },
+        {
+          "client_id": "1027627935829-fb0nohie4iv4mka528sckk0bnkvcsri4.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.simyatech.vardiyatakip",
+            "certificate_hash": "30f768e5af9bf2337f18c5445af7fee123898e29"
+          }
+        },
+        {
           "client_id": "1027627935829-vajhmctdd2noeteftldcr7qcmvaq4h0q.apps.googleusercontent.com",
           "client_type": 3
         }
@@ -111,10 +135,10 @@
               "client_type": 3
             },
             {
-              "client_id": "1027627935829-srk8iibsfib2s74tilpc0n5egplhh4sb.apps.googleusercontent.com",
+              "client_id": "1027627935829-mriq5g63e4ebultibo0dcas520d79avj.apps.googleusercontent.com",
               "client_type": 2,
               "ios_info": {
-                "bundle_id": "com.example.flutterApplication1"
+                "bundle_id": "com.multistech.vardiyatakip"
               }
             }
           ]

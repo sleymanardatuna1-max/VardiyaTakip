@@ -63,6 +63,39 @@ class ShiftService {
     await prefs.setString('mesai_verileri', jsonEncode(mesaiKayitlari));
   }
 
+  Future<void> clearUserData() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('baslangic_tarihi');
+    await prefs.remove('vardiya_sistemi');
+    await prefs.remove('ozel_dongu');
+    await prefs.remove('mesai_verileri');
+    await prefs.remove('saatlik_ucret');
+    await prefs.remove('mesai_carpan');
+
+    mesaiKayitlari.clear();
+    kayitliOzelDongu.clear();
+    calculator = ShiftCalculator(DateTime.now(), VardiyaSistemi.sistem12_24);
+
+    try {
+      await flutterLocalNotificationsPlugin.cancelAll();
+      await _widgetChannel.invokeMethod('updateWidgetData', {});
+    } catch (_) {}
+  }
+
+  Future<void> clearAllData() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.clear();
+
+    mesaiKayitlari.clear();
+    kayitliOzelDongu.clear();
+    calculator = ShiftCalculator(DateTime.now(), VardiyaSistemi.sistem12_24);
+
+    try {
+      await flutterLocalNotificationsPlugin.cancelAll();
+      await _widgetChannel.invokeMethod('updateWidgetData', {});
+    } catch (_) {}
+  }
+
   Future<void> widgetGuncelle() async {
     if (calculator == null) return;
     try {

@@ -23,7 +23,7 @@ void main() async {
   tz.initializeTimeZones(); 
   tz.setLocalLocation(tz.getLocation('Europe/Istanbul')); 
 
-  const initializationSettingsAndroid = AndroidInitializationSettings('@mipmap/ic_launcher');
+  const initializationSettingsAndroid = AndroidInitializationSettings('@mipmap/launcher_icon');
   const initializationSettings = InitializationSettings(android: initializationSettingsAndroid);
   await flutterLocalNotificationsPlugin.initialize(initializationSettings);
 
@@ -92,7 +92,7 @@ class _GirisEkraniState extends State<GirisEkrani> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Giriş başarısız oldu. Lütfen tekrar deneyin.')),
+          SnackBar(content: Text('Giriş başarısız oldu: ${e.toString()}')),
         );
       }
       setState(() => _yukleniyor = false);
@@ -106,7 +106,7 @@ class _GirisEkraniState extends State<GirisEkrani> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Bağlantı kurulamadı. Lütfen tekrar deneyin.')),
+          SnackBar(content: Text('Bağlantı kurulamadı: ${e.toString()}')),
         );
       }
       setState(() => _yukleniyor = false);

@@ -3,7 +3,7 @@
 // ayrı bir ortamda yapılmalıdır.
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_application_1/main.dart';
+import 'package:flutter_application_1/models.dart';
 
 void main() {
   test('ShiftCalculator - 12/24 sistemi doğru hesaplıyor', () {

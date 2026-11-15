@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -36,7 +35,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }
       if (newCycle.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Vardiya döngüsü anlaşılamadı. Daha net bir fotoğraf seçin.')),
+          const SnackBar(content: Text('Fotoğraf analiz edilemedi, daha net bir fotoğraf deneyin.')),
         );
         setState(() => _scanning = false);
         return;
@@ -63,10 +62,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           );
         }
       }
-    } catch (e) {
+    } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Hata: $e'), backgroundColor: Colors.red),
+          const SnackBar(content: Text('Fotoğraf analiz edilemedi, daha net bir fotoğraf deneyin.'), backgroundColor: Colors.red),
         );
       }
     } finally {
@@ -89,11 +88,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
         return StatefulBuilder(
           builder: (BuildContext context, StateSetter setModalState) {
             return Container(
-              padding: const EdgeInsets.all(25),
-              height: geciciSistem == VardiyaSistemi.ozelDuzen ? 650 : 520,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+              padding: EdgeInsets.only(
+                left: 25, 
+                right: 25, 
+                top: 25, 
+                bottom: MediaQuery.of(context).viewInsets.bottom + 25
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                   const Text("Vardiya Ayarları", style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white)),
                   const SizedBox(height: 25),
 
@@ -191,7 +196,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       if (secilen != null) setModalState(() => geciciTarih = secilen);
                     },
                   ),
-                  const Spacer(),
+                  const SizedBox(height: 30),
 
                   // Kaydet Butonu
                   SizedBox(
@@ -220,6 +225,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ],
               ),
+            ),
             );
           },
         );
@@ -342,7 +348,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // --- GOOGLE HESABI BAĞLA ---
   Future<void> _googleHesabiniBagla() async {
     try {
-      final GoogleSignInAccount? googleUser = await GoogleSignIn().signIn();
+      final GoogleSignInAccount? googleUser = await GoogleSignIn(
+        serverClientId: '1027627935829-vajhmctdd2noeteftldcr7qcmvaq4h0q.apps.googleusercontent.com',
+      ).signIn();
       if (googleUser == null) return;
       final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
       final credential = GoogleAuthProvider.credential(accessToken: googleAuth.accessToken, idToken: googleAuth.idToken);
@@ -357,13 +365,124 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }
       setState(() {});
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Bir hata oluştu.'), backgroundColor: Colors.redAccent));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: ${e.toString()}'), backgroundColor: Colors.redAccent));
     }
   }
 
   // --- MAAŞ HESAPLAMA SAYFASI ---
   void _maasHesaplaAc() {
     Navigator.push(context, MaterialPageRoute(builder: (context) => MaasHesaplaSayfasi(mesaiKayitlari: _s.mesaiKayitlari)));
+  }
+
+  // --- HESAPTAN ÇIKIŞ YAP ---
+  Future<void> _cikisYap() async {
+    final user = FirebaseAuth.instance.currentUser;
+    final bool isAnonymous = user?.isAnonymous ?? true;
+
+    if (isAnonymous) {
+      final bool? onay = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: AppTheme.cardColor,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Text('Çıkış Yap', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+          content: const Text(
+            'Misafir verileriniz kalıcı olarak silinecek. Çıkış yapmak istediğinize emin misiniz?',
+            style: TextStyle(color: Colors.white70),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('İptal', style: TextStyle(color: Colors.white70)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Çıkış Yap', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+      );
+      if (onay != true) return;
+    }
+
+    await _s.clearUserData();
+    await FirebaseAuth.instance.signOut();
+    await GoogleSignIn().signOut();
+    widget.onRefresh();
+  }
+
+  // --- HESABI SİL ---
+  Future<void> _hesabiSil() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    final bool? onay = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.cardColor,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Hesabı Sil', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+        content: const Text(
+          'Hesabınızı ve tüm verilerinizi kalıcı olarak silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.',
+          style: TextStyle(color: Colors.white70),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('İptal', style: TextStyle(color: Colors.white70)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Hesabı Sil', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+
+    if (onay != true) return;
+
+    try {
+      if (user.isAnonymous) {
+        await user.delete();
+      } else {
+        try {
+          await user.delete();
+        } on FirebaseAuthException catch (e) {
+          if (e.code == 'requires-recent-login') {
+            final GoogleSignIn googleSignIn = GoogleSignIn(
+              serverClientId: '1027627935829-vajhmctdd2noeteftldcr7qcmvaq4h0q.apps.googleusercontent.com',
+            );
+            final GoogleSignInAccount? googleUser = await googleSignIn.signIn();
+            if (googleUser == null) return;
+            final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
+            final credential = GoogleAuthProvider.credential(
+              accessToken: googleAuth.accessToken,
+              idToken: googleAuth.idToken,
+            );
+            await user.reauthenticateWithCredential(credential);
+            await user.delete();
+          } else {
+            rethrow;
+          }
+        }
+      }
+
+      await _s.clearAllData();
+      await GoogleSignIn().signOut();
+      widget.onRefresh();
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Hesabınız ve tüm verileriniz başarıyla silindi.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Hesap silinirken bir hata oluştu.'), backgroundColor: Colors.redAccent),
+        );
+      }
+    }
   }
 
   @override
@@ -456,10 +575,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               icon: const Icon(Icons.logout),
               label: const Text('Hesaptan Çıkış Yap', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-              onPressed: () async {
-                await FirebaseAuth.instance.signOut();
-                await GoogleSignIn().signOut();
-              },
+              onPressed: _cikisYap,
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Hesabı Sil Butonu
+          SizedBox(
+            width: double.infinity,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(
+                foregroundColor: Colors.red.shade400,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+              icon: const Icon(Icons.delete_forever, size: 20),
+              label: const Text('Hesabı Sil', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+              onPressed: _hesabiSil,
             ),
           ),
           const SizedBox(height: 20),

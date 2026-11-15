@@ -1,7 +1,3 @@
-import 'dart:convert';
-import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
 enum VardiyaSistemi {
   sistem12_24, // 1 Gündüz, 1 Gece, 1 Tatil
   sistem12_36, // 1 Gündüz, 1 Gece, 2 Tatil
@@ -26,6 +22,12 @@ class ShiftCalculator {
       if (ozelDongu.isEmpty) return "Tatil\n(İstirahat)";
 
       int cycleLength = ozelDongu.length;
+
+      // Eğer döngü 20 günden uzunsa (örneğin 1 aylık fotoğraf taraması), sonsuz döngüye sokma
+      if (cycleLength >= 20 && (difference < 0 || difference >= cycleLength)) {
+        return "Boş\n(Veri Yok)";
+      }
+
       int cycle = (difference % cycleLength + cycleLength) % cycleLength;
       String shiftData = ozelDongu[cycle];
 
