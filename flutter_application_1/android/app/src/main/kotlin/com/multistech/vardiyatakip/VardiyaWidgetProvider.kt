@@ -101,6 +101,7 @@ class VardiyaWidgetProvider : AppWidgetProvider() {
 
             // Kısa vardiya adı
             val kisaAd = when {
+                vardiyaTuru.contains("bos") -> "⚪ Veri Yok"
                 vardiyaTuru.contains("gunduz") -> "☀️ Gündüz"
                 vardiyaTuru.contains("aksam") -> "🌇 Akşam"
                 vardiyaTuru.contains("gece") -> "🌙 Gece"
@@ -110,6 +111,7 @@ class VardiyaWidgetProvider : AppWidgetProvider() {
 
             // Renk (hex string → Color)
             val bgColor = when {
+                vardiyaTuru.contains("bos") -> android.graphics.Color.parseColor("#424242")
                 vardiyaTuru.contains("gunduz") -> android.graphics.Color.parseColor("#FF6B35")
                 vardiyaTuru.contains("aksam") -> android.graphics.Color.parseColor("#FF8A65")
                 vardiyaTuru.contains("gece") -> android.graphics.Color.parseColor("#1A1A2E")

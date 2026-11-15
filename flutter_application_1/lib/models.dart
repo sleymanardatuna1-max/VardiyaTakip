@@ -10,8 +10,9 @@ class ShiftCalculator {
   DateTime initialDayShift;
   VardiyaSistemi sistem;
   List<String> ozelDongu;
+  bool donguTekrarEtsin;
 
-  ShiftCalculator(this.initialDayShift, this.sistem, {this.ozelDongu = const []});
+  ShiftCalculator(this.initialDayShift, this.sistem, {this.ozelDongu = const [], this.donguTekrarEtsin = true});
 
   String getShiftType(DateTime targetDate) {
     DateTime start = DateTime.utc(initialDayShift.year, initialDayShift.month, initialDayShift.day);
@@ -23,8 +24,8 @@ class ShiftCalculator {
 
       int cycleLength = ozelDongu.length;
 
-      // Eğer döngü 20 günden uzunsa (örneğin 1 aylık fotoğraf taraması), sonsuz döngüye sokma
-      if (cycleLength >= 20 && (difference < 0 || difference >= cycleLength)) {
+      // Eğer döngünün tekrar etmesi istenmiyorsa, döngü aralığı dışı "Boş" döner
+      if (!donguTekrarEtsin && (difference < 0 || difference >= cycleLength)) {
         return "Boş\n(Veri Yok)";
       }
 

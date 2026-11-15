@@ -85,6 +85,37 @@ class _HomeScreenState extends State<HomeScreen> {
         return;
       }
 
+      bool donguTekrarEtsin = true;
+      if (cikarilanDongu.length >= 20) {
+        final bool? tekrar = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: AppTheme.cardColor,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: const Text('Çizelge Tekrarı', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            content: const Text(
+              'Bu bir aylık çizelge mi? Tekrar etsin mi?',
+              style: TextStyle(color: Colors.white70),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Tekrar Etmesin', style: TextStyle(color: AppTheme.textGray)),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primaryColor, foregroundColor: Colors.black),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Tekrar Etsin', style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
+        );
+        donguTekrarEtsin = tekrar ?? true;
+      }
+
+      if (!mounted) return;
+
       DateTime? secilenTarih = await showDatePicker(
         context: context,
         initialDate: DateTime.now(),
@@ -104,7 +135,7 @@ class _HomeScreenState extends State<HomeScreen> {
         return;
       }
 
-      await _s.saveSettings(secilenTarih, VardiyaSistemi.ozelDuzen, cikarilanDongu);
+      await _s.saveSettings(secilenTarih, VardiyaSistemi.ozelDuzen, cikarilanDongu, donguTekrarEtsin: donguTekrarEtsin);
       _s.widgetGuncelle();
       _s.gelecekBildirimleriKur();
 

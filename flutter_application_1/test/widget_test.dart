@@ -91,4 +91,50 @@ void main() {
     // Gün 5 -> tekrar döngü başı
     expect(calc.getShiftType(DateTime(2024, 1, 5)), contains('Gündüz'));
   });
+
+  test('ShiftCalculator - 20+ günden uzun tekrar eden özel döngü devam ediyor', () {
+    // 25 günlük döngü
+    final cycle25 = List.generate(25, (i) => i % 2 == 0 ? 'Gündüz' : 'Tatil');
+    final calc = ShiftCalculator(
+      DateTime(2024, 1, 1),
+      VardiyaSistemi.ozelDuzen,
+      ozelDongu: cycle25,
+      donguTekrarEtsin: true,
+    );
+
+    // 0. gün Gündüz
+    expect(calc.getShiftType(DateTime(2024, 1, 1)), contains('Gündüz'));
+    // 24. gün (döngünün son günü) Gündüz
+    expect(calc.getShiftType(DateTime(2024, 1, 25)), contains('Gündüz'));
+    // 25. gün (döngü tekrar ediyor, başa sarıyor)
+    expect(calc.getShiftType(DateTime(2024, 1, 26)), contains('Gündüz'));
+    // 50. gün (2. tur başı)
+    expect(calc.getShiftType(DateTime(2024, 2, 20)), contains('Gündüz'));
+  });
+
+  test('ShiftCalculator - tekrar etmeyen özel döngü bittiğinde Boş (Veri Yok) döner', () {
+    // 25 günlük döngü, donguTekrarEtsin = false
+    final cycle25 = List.generate(25, (i) => i % 2 == 0 ? 'Gündüz' : 'Tatil');
+    final calc = ShiftCalculator(
+      DateTime(2024, 1, 1),
+      VardiyaSistemi.ozelDuzen,
+      ozelDongu: cycle25,
+      donguTekrarEtsin: false,
+    );
+
+    // Başlangıçtan önceki gün Boş
+    expect(calc.getShiftType(DateTime(2023, 12, 31)), contains('Boş'));
+    expect(calc.getShiftDuration(DateTime(2023, 12, 31)), 0.0);
+
+    // Döngü içi: 0. gün Gündüz
+    expect(calc.getShiftType(DateTime(2024, 1, 1)), contains('Gündüz'));
+    // Döngü içi: 24. gün Gündüz
+    expect(calc.getShiftType(DateTime(2024, 1, 25)), contains('Gündüz'));
+
+    // Döngü dışı: 25. gün ve sonrası Boş (Veri Yok) ve 0 saat
+    expect(calc.getShiftType(DateTime(2024, 1, 26)), contains('Boş'));
+    expect(calc.getShiftDuration(DateTime(2024, 1, 26)), 0.0);
+    expect(calc.getShiftType(DateTime(2024, 2, 1)), contains('Boş'));
+    expect(calc.getShiftDuration(DateTime(2024, 2, 1)), 0.0);
+  });
 }

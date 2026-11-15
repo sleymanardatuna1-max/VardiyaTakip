@@ -42,6 +42,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
         return;
       }
 
+      bool donguTekrarEtsin = true;
+      if (newCycle.length >= 20) {
+        final bool? tekrar = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: AppTheme.cardColor,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: const Text('Çizelge Tekrarı', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            content: const Text(
+              'Bu bir aylık çizelge mi? Tekrar etsin mi?',
+              style: TextStyle(color: Colors.white70),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Tekrar Etmesin', style: TextStyle(color: AppTheme.textGray)),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primaryColor, foregroundColor: Colors.black),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Tekrar Etsin', style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
+        );
+        donguTekrarEtsin = tekrar ?? true;
+      }
+
+      if (!mounted) return;
+
       DateTime? selectedDate = await showDatePicker(
         context: context,
         initialDate: DateTime.now(),
@@ -53,7 +84,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );
 
       if (selectedDate != null) {
-        await _s.saveSettings(selectedDate, VardiyaSistemi.ozelDuzen, newCycle);
+        await _s.saveSettings(selectedDate, VardiyaSistemi.ozelDuzen, newCycle, donguTekrarEtsin: donguTekrarEtsin);
         _s.widgetGuncelle();
         _s.gelecekBildirimleriKur();
         widget.onRefresh();
@@ -86,6 +117,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     DateTime geciciTarih = _s.calculator?.initialDayShift ?? DateTime.now();
     VardiyaSistemi geciciSistem = _s.calculator?.sistem ?? VardiyaSistemi.sistem12_24;
     List<String> geciciOzelDongu = List.from(_s.kayitliOzelDongu);
+    bool geciciDonguTekrar = _s.kayitliDonguTekrarEtsin;
 
     showModalBottomSheet(
       context: context,
@@ -178,6 +210,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               _ozelButon("Tatil", const Color(0xFF66BB6A), () => setModalState(() => geciciOzelDongu.add("Tatil"))),
                             ],
                           ),
+                          const SizedBox(height: 12),
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text("Bu çizelge tekrar etsin", style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)),
+                            subtitle: Text("Döngü bittikten sonra başa sarar", style: TextStyle(color: AppTheme.textGray, fontSize: 12)),
+                            value: geciciDonguTekrar,
+                            activeThumbColor: AppTheme.primaryColor,
+                            onChanged: (val) => setModalState(() => geciciDonguTekrar = val),
+                          ),
                         ],
                       ),
                     ),
@@ -222,7 +263,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Lütfen döngü sıranızı belirleyin!')));
                           return;
                         }
-                        await _s.saveSettings(geciciTarih, geciciSistem, geciciOzelDongu);
+                        await _s.saveSettings(geciciTarih, geciciSistem, geciciOzelDongu, donguTekrarEtsin: geciciDonguTekrar);
                         _s.widgetGuncelle();
                         _s.gelecekBildirimleriKur();
                         widget.onRefresh();

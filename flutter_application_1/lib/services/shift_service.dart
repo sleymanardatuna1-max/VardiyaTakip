@@ -17,6 +17,7 @@ class ShiftService {
   ShiftCalculator? calculator;
   Map<String, double> mesaiKayitlari = {};
   List<String> kayitliOzelDongu = [];
+  bool kayitliDonguTekrarEtsin = true;
 
   Future<void> loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
@@ -28,6 +29,7 @@ class ShiftService {
 
     final kayitliTarih = prefs.getString('baslangic_tarihi');
     final kayitliSistemIndex = prefs.getInt('vardiya_sistemi') ?? 0;
+    kayitliDonguTekrarEtsin = prefs.getBool('dongu_tekrar_etsin') ?? true;
 
     final ozelDonguString = prefs.getString('ozel_dongu');
     if (ozelDonguString != null) {
@@ -39,20 +41,32 @@ class ShiftService {
         : VardiyaSistemi.sistem12_24;
 
     if (kayitliTarih != null) {
-      calculator = ShiftCalculator(DateTime.parse(kayitliTarih), kayitliSistem, ozelDongu: kayitliOzelDongu);
+      calculator = ShiftCalculator(
+        DateTime.parse(kayitliTarih),
+        kayitliSistem,
+        ozelDongu: kayitliOzelDongu,
+        donguTekrarEtsin: kayitliDonguTekrarEtsin,
+      );
     } else {
       calculator = ShiftCalculator(DateTime.now(), VardiyaSistemi.sistem12_24);
     }
   }
 
-  Future<void> saveSettings(DateTime initialDate, VardiyaSistemi system, List<String> customCycle) async {
+  Future<void> saveSettings(DateTime initialDate, VardiyaSistemi system, List<String> customCycle, {bool donguTekrarEtsin = true}) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('baslangic_tarihi', initialDate.toIso8601String());
     await prefs.setInt('vardiya_sistemi', system.index);
     await prefs.setString('ozel_dongu', jsonEncode(customCycle));
+    await prefs.setBool('dongu_tekrar_etsin', donguTekrarEtsin);
 
     kayitliOzelDongu = List.from(customCycle);
-    calculator = ShiftCalculator(initialDate, system, ozelDongu: kayitliOzelDongu);
+    kayitliDonguTekrarEtsin = donguTekrarEtsin;
+    calculator = ShiftCalculator(
+      initialDate,
+      system,
+      ozelDongu: kayitliOzelDongu,
+      donguTekrarEtsin: donguTekrarEtsin,
+    );
   }
 
   Future<void> saveMesai(String tarihKey, double? saat) async {
@@ -70,12 +84,14 @@ class ShiftService {
     await prefs.remove('baslangic_tarihi');
     await prefs.remove('vardiya_sistemi');
     await prefs.remove('ozel_dongu');
+    await prefs.remove('dongu_tekrar_etsin');
     await prefs.remove('mesai_verileri');
     await prefs.remove('saatlik_ucret');
     await prefs.remove('mesai_carpan');
 
     mesaiKayitlari.clear();
     kayitliOzelDongu.clear();
+    kayitliDonguTekrarEtsin = true;
     calculator = ShiftCalculator(DateTime.now(), VardiyaSistemi.sistem12_24);
 
     try {
@@ -90,6 +106,7 @@ class ShiftService {
 
     mesaiKayitlari.clear();
     kayitliOzelDongu.clear();
+    kayitliDonguTekrarEtsin = true;
     calculator = ShiftCalculator(DateTime.now(), VardiyaSistemi.sistem12_24);
 
     try {
@@ -108,7 +125,9 @@ class ShiftService {
         String tarihKey = "${hedef.year}-${hedef.month.toString().padLeft(2, '0')}-${hedef.day.toString().padLeft(2, '0')}";
         String vardiyaMetni = calculator!.getShiftType(hedef);
         String tur = 'tatil';
-        if (vardiyaMetni.contains('Gündüz')) {
+        if (vardiyaMetni.contains('Boş') || vardiyaMetni.contains('Veri Yok')) {
+          tur = 'bos';
+        } else if (vardiyaMetni.contains('Gündüz')) {
           tur = 'gunduz';
         } else if (vardiyaMetni.contains('Akşam')) {
           tur = 'aksam';
