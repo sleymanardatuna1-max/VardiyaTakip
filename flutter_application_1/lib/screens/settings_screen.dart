@@ -7,6 +7,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../main.dart';
 import '../theme.dart';
 import '../models.dart';
 import '../services/shift_service.dart';
@@ -616,11 +617,23 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     await _s.clearUserData();
     try {
       await FirebaseAuth.instance.signOut();
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Firebase signOut hatası: $e');
+    }
     try {
       await getGoogleSignIn().signOut();
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Google signOut hatası: $e');
+    }
     widget.onRefresh();
+
+    // Yerel modda (user == null) authStateChanges tetiklenmeyeceği için giriş ekranına dön
+    if (user == null && mounted) {
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const AuthYonetici()),
+        (route) => false,
+      );
+    }
   }
 
   // --- HESABI SİL ---
