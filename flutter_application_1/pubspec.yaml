@@ -51,6 +51,7 @@ dependencies:
   firebase_ai: ^4.0.0
   firebase_app_check: ^0.4.9
   firebase_remote_config: ^6.7.1
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:

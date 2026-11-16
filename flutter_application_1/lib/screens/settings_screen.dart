@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../theme.dart';
 import '../models.dart';
 import '../services/shift_service.dart';
@@ -556,6 +557,31 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     Navigator.push(context, MaterialPageRoute(builder: (context) => MaasHesaplaSayfasi(mesaiKayitlari: _s.mesaiKayitlari)));
   }
 
+  // --- GİZLİLİK POLİTİKASI SAYFASI ---
+  Future<void> _gizlilikPolitikasiniAc() async {
+    const urlString = 'https://sleymanardatuna1-max.github.io/VardiyaTakip/privacy.html';
+    try {
+      final uri = Uri.parse(urlString);
+      final canLaunch = await canLaunchUrl(uri);
+      if (canLaunch) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } else {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Gizlilik politikası sayfası açılamadı.')),
+          );
+        }
+      }
+    } catch (e) {
+      debugPrint('Gizlilik politikası açma hatası: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Gizlilik politikası sayfası açılamadı.')),
+        );
+      }
+    }
+  }
+
   // --- HESAPTAN ÇIKIŞ YAP ---
   Future<void> _cikisYap() async {
     final user = FirebaseAuth.instance.currentUser;
@@ -782,6 +808,9 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
 
           // Maaş Hesaplama
           _buildSettingsTile(Icons.calculate_rounded, 'Maaş ve Mesai Hesabı', 'Ekstra ücretlerinizi hesaplayın', const Color(0xFFAB47BC), _maasHesaplaAc),
+
+          // Gizlilik Politikası
+          _buildSettingsTile(Icons.privacy_tip_outlined, 'Gizlilik Politikası', 'Veri güvenliği ve gizlilik şartları', const Color(0xFF26A69A), _gizlilikPolitikasiniAc),
 
           const SizedBox(height: 15),
 
