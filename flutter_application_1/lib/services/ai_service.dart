@@ -16,13 +16,18 @@ class AIService {
   static const String _defaultModelName = 'gemini-2.5-flash';
   static String _modelName = _defaultModelName;
   static bool _isAiEnabled = true;
+  static String _backendType = 'google';
 
   /// Remote Config'ten gelen değere göre özelliğin aktif olup olmadığını senkron döndürür.
   static bool get isAvailable => _isAiEnabled;
 
-  /// Backend seçimi tek bir yerden yönetilir (Vertex AI / Google AI).
-  // ignore: deprecated_member_use
-  static FirebaseAI get _backend => FirebaseAI.vertexAI();
+  /// Backend seçimi Remote Config'teki ai_backend parametresine göre yönetilir ("google" -> googleAI, "agent" -> agentPlatform).
+  static FirebaseAI get _backend {
+    if (_backendType == 'agent') {
+      return FirebaseAI.agentPlatform();
+    }
+    return FirebaseAI.googleAI();
+  }
 
   /// main() içinde Remote Config yüklendikten sonra senkron okuma için değişkenleri günceller.
   static void setupFromRemoteConfig(FirebaseRemoteConfig remoteConfig) {
@@ -30,11 +35,14 @@ class AIService {
       final configModel = remoteConfig.getString('gemini_model').trim();
       _modelName = configModel.isNotEmpty ? configModel : _defaultModelName;
       _isAiEnabled = remoteConfig.getBool('ai_enabled');
-      debugPrint('AIService Remote Config: model=$_modelName, ai_enabled=$_isAiEnabled');
+      final configBackend = remoteConfig.getString('ai_backend').trim().toLowerCase();
+      _backendType = configBackend.isNotEmpty ? configBackend : 'google';
+      debugPrint('AIService Remote Config: model=$_modelName, ai_enabled=$_isAiEnabled, ai_backend=$_backendType');
     } catch (e) {
       debugPrint('AIService Remote Config okuma hatası: $e');
       _modelName = _defaultModelName;
       _isAiEnabled = true;
+      _backendType = 'google';
     }
   }
 
