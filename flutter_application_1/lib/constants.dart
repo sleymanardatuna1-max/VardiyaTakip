@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 const String kGoogleServerClientId =
@@ -10,10 +11,36 @@ GoogleSignIn getGoogleSignIn() {
   return GoogleSignIn(serverClientId: kGoogleServerClientId);
 }
 
-/// Firebase / Auth hatalarını sade ve kullanıcı dostu Türkçe mesaja dönüştürür.
+/// Firebase / Auth / Platform hatalarını sade ve kullanıcı dostu Türkçe mesaja dönüştürür.
 /// Ham hata geliştirici loguna debugPrint ile yazılır.
 String getAuthErrorMessage(dynamic error) {
   debugPrint('Auth Hatası: $error');
+
+  if (error is PlatformException) {
+    debugPrint('PlatformException Detay: code=${error.code}, message=${error.message}, details=${error.details}');
+    final errStr = error.toString().toLowerCase();
+    final code = error.code.toLowerCase();
+    if (code.contains('sign_in_failed') ||
+        errStr.contains('apiexception: 10') ||
+        errStr.contains('developer_error') ||
+        errStr.contains('status code: 10')) {
+      return 'Google girişi şu an kullanılamıyor. Lütfen uygulamanın güncel sürümünü kullandığınızdan emin olun.';
+    }
+    if (code.contains('network_error') || errStr.contains('network')) {
+      return 'İnternet bağlantınızı kontrol edin.';
+    }
+    if (code.contains('sign_in_canceled')) {
+      return 'Giriş işlemi iptal edildi.';
+    }
+    return 'Google girişi sırasında bir sorun oluştu. Lütfen tekrar deneyin.';
+  }
+
+  final errStr = error.toString().toLowerCase();
+  if (errStr.contains('apiexception: 10') ||
+      errStr.contains('developer_error') ||
+      errStr.contains('sign_in_failed')) {
+    return 'Google girişi şu an kullanılamıyor. Lütfen uygulamanın güncel sürümünü kullandığınızdan emin olun.';
+  }
 
   if (error is FirebaseAuthException) {
     switch (error.code) {
@@ -34,5 +61,5 @@ String getAuthErrorMessage(dynamic error) {
     }
   }
 
-  return 'Bir hata oluştu, lütfen internet bağlantınızı kontrol edip tekrar deneyin.';
+  return 'Bir hata oluştu, lütfen tekrar deneyin.';
 }
