@@ -670,7 +670,9 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
       await _s.clearAllData();
       try {
         await getGoogleSignIn().signOut();
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('Google signOut hatası (yerel silme): $e');
+      }
       widget.onRefresh();
 
       if (mounted) {
