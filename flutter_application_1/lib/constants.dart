@@ -17,7 +17,9 @@ String getAuthErrorMessage(dynamic error) {
   debugPrint('Auth Hatası: $error');
 
   if (error is PlatformException) {
-    debugPrint('PlatformException Detay: code=${error.code}, message=${error.message}, details=${error.details}');
+    debugPrint(
+      'PlatformException Detay: code=${error.code}, message=${error.message}, details=${error.details}',
+    );
     final errStr = error.toString().toLowerCase();
     final code = error.code.toLowerCase();
     if (code.contains('sign_in_failed') ||
