@@ -13,16 +13,36 @@ class MainScreen extends StatefulWidget {
   State<MainScreen> createState() => MainScreenState();
 }
 
-class MainScreenState extends State<MainScreen> {
+class MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   int _currentIndex = 0;
+  DateTime _sonYenilemeZamani = DateTime.now();
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _baslangicGuncellemeleri();
   }
 
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      final now = DateTime.now();
+      if (now.difference(_sonYenilemeZamani).inHours >= 1) {
+        debugPrint('MainScreen resumed: 1 saatten fazla geçti, bildirim ve widget güncelleniyor.');
+        _baslangicGuncellemeleri();
+      }
+    }
+  }
+
   Future<void> _baslangicGuncellemeleri() async {
+    _sonYenilemeZamani = DateTime.now();
     try {
       final s = ShiftService();
       await s.widgetGuncelle();
