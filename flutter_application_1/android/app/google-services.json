@@ -58,11 +58,27 @@
       },
       "oauth_client": [
         {
+          "client_id": "1027627935829-apl3jiem6firusftc2s9j7dulq2mu4sb.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.multistech.vardiyatakip",
+            "certificate_hash": "bf408ec64f43debd8ee7214393a8eeeaecdf4742"
+          }
+        },
+        {
           "client_id": "1027627935829-bgap6thhur5pb80tpneafgtcru311saa.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.multistech.vardiyatakip",
             "certificate_hash": "30f768e5af9bf2337f18c5445af7fee123898e29"
+          }
+        },
+        {
+          "client_id": "1027627935829-le35tjfptskjdh0ntpa0p5ml4hm0rn2b.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.multistech.vardiyatakip",
+            "certificate_hash": "db9c87f231cc1e471d5a0efd7baa0cab9d163edb"
           }
         },
         {
