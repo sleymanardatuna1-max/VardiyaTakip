@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -30,7 +31,7 @@ void main() async {
     debugPrint('App Check etkinleştirme hatası: $e');
   }
 
-  // Firebase Remote Config: Gemini model ve özellik kontrolü
+  // Firebase Remote Config: Gemini model ve özellik kontrolü (bloklamadan unawaited)
   try {
     final remoteConfig = FirebaseRemoteConfig.instance;
     await remoteConfig.setDefaults(const {
@@ -38,12 +39,22 @@ void main() async {
       'ai_enabled': true,
       'ai_backend': 'google',
     });
+    // setDefaults sonrası hemen ilk değerlerle yapılandır (sıfır bekleme)
+    AIService.setupFromRemoteConfig(remoteConfig);
+
     await remoteConfig.setConfigSettings(RemoteConfigSettings(
-      fetchTimeout: const Duration(seconds: 10),
+      fetchTimeout: const Duration(seconds: 5),
       minimumFetchInterval: kDebugMode ? const Duration(minutes: 1) : const Duration(hours: 1),
     ));
-    await remoteConfig.fetchAndActivate();
-    AIService.setupFromRemoteConfig(remoteConfig);
+
+    // fetchAndActivate unawaited arka planda çalışsın, bitince tekrar güncellesin
+    unawaited(
+      remoteConfig.fetchAndActivate().then((_) {
+        AIService.setupFromRemoteConfig(remoteConfig);
+      }).catchError((e) {
+        debugPrint('Arka plan Remote Config güncelleme hatası: $e');
+      }),
+    );
   } catch (e) {
     debugPrint('Remote Config başlatma hatası: $e');
   }
