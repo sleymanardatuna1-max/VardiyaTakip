@@ -27,7 +27,6 @@ Vardiyalı çalışanlar (12/24, 12/36, 24/48, 2 Gündüz - 2 Gece - 2 Tatil ve 
    Firebase Console > Remote Config üzerinden aşağıdaki parametreler yönetilebilir:
    - `gemini_model` (String, varsayılan: `gemini-2.5-flash`): Analiz için kullanılan Gemini model adı.
    - `ai_enabled` (Boolean, varsayılan: `true`): Yapay zeka ile çizelge analizi özelliğinin uygulama güncellemesi gerekmeden açılıp kapatılmasını sağlar.
-   - `ai_backend` (String, varsayılan: `google`): Firebase AI arka yüz seçimi (`google` -> `FirebaseAI.googleAI()`, `agent` -> `FirebaseAI.agentPlatform()`).
 
 4. **API Anahtarı Güvenliği:**
    İstemci tarafında hiçbir yapay zeka veya servis API anahtarı barındırılmaz; kimlik doğrulama, yetkilendirme ve model erişimi Firebase altyapısı (Firebase AI Logic & App Check) üzerinden güvenle yürütülür.

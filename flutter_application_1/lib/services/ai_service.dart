@@ -13,22 +13,20 @@ class AIServiceException implements Exception {
   String toString() => message;
 }
 
+class AmbiguousPersonException extends AIServiceException {
+  AmbiguousPersonException([super.message = 'Çizelgede birden fazla kişi var, adını yazın']);
+}
+
 class AIService {
   static const String _defaultModelName = 'gemini-2.5-flash';
   static String _modelName = _defaultModelName;
   static bool _isAiEnabled = true;
-  static String _backendType = 'google';
 
   /// Remote Config'ten gelen değere göre özelliğin aktif olup olmadığını senkron döndürür.
   static bool get isAvailable => _isAiEnabled;
 
-  /// Backend seçimi Remote Config'teki ai_backend parametresine göre yönetilir ("google" -> googleAI, "agent" -> agentPlatform).
-  static FirebaseAI get _backend {
-    if (_backendType == 'agent') {
-      return FirebaseAI.agentPlatform();
-    }
-    return FirebaseAI.googleAI();
-  }
+  // ignore: deprecated_member_use
+  static FirebaseAI get _backend => FirebaseAI.vertexAI();
 
   /// main() içinde Remote Config yüklendikten sonra senkron okuma için değişkenleri günceller.
   static void setupFromRemoteConfig(FirebaseRemoteConfig remoteConfig) {
@@ -36,14 +34,11 @@ class AIService {
       final configModel = remoteConfig.getString('gemini_model').trim();
       _modelName = configModel.isNotEmpty ? configModel : _defaultModelName;
       _isAiEnabled = remoteConfig.getBool('ai_enabled');
-      final configBackend = remoteConfig.getString('ai_backend').trim().toLowerCase();
-      _backendType = configBackend.isNotEmpty ? configBackend : 'google';
-      debugPrint('AIService Remote Config: model=$_modelName, ai_enabled=$_isAiEnabled, ai_backend=$_backendType');
+      debugPrint('AIService Remote Config: model=$_modelName, ai_enabled=$_isAiEnabled');
     } catch (e) {
       debugPrint('AIService Remote Config okuma hatası: $e');
       _modelName = _defaultModelName;
       _isAiEnabled = true;
-      _backendType = 'google';
     }
   }
 
@@ -78,7 +73,7 @@ class AIService {
 
     final status = decoded['status']?.toString();
     if (status == 'belirsiz_kisi') {
-      throw AIServiceException('Çizelgede birden fazla kişi var, adını yazın');
+      throw AmbiguousPersonException();
     }
     if (status == 'okunamadi' || status != 'ok') {
       throw AIServiceException('Çizelge okunamadı, daha net bir fotoğraf deneyin.');
@@ -128,18 +123,21 @@ class AIService {
     return result;
   }
 
-  static Future<List<String>?> extractShiftFromImage({
-    String? kisiAdi,
-    ImageSource source = ImageSource.gallery,
-  }) async {
+  /// Belirtilen kaynaktan çizelge fotoğrafı seçer. Kullanıcı vazgeçerse null döner.
+  static Future<XFile?> pickScheduleImage(ImageSource source) async {
     final ImagePicker picker = ImagePicker();
-    final XFile? image = await picker.pickImage(
+    return await picker.pickImage(
       source: source,
       maxWidth: 2048,
       imageQuality: 85,
     );
-    if (image == null) return null;
+  }
 
+  /// Seçilen fotoğrafı analiz eder ve vardiya döngüsünü çıkarır.
+  static Future<List<String>> extractShiftFromXFile(
+    XFile image, {
+    String? kisiAdi,
+  }) async {
     if (!isAvailable) {
       debugPrint('AIService: ai_enabled=false olduğu için işlem durduruldu.');
       throw AIServiceException('Yapay zeka servisi şu an kullanılamıyor.');
@@ -234,5 +232,15 @@ class AIService {
       }
       throw AIServiceException('Çizelge anlaşılamadı, daha net bir fotoğraf deneyin.');
     }
+  }
+
+  /// Geriye uyumluluk için fotoğraf seçip analiz eden tekil metod.
+  static Future<List<String>?> extractShiftFromImage({
+    String? kisiAdi,
+    ImageSource source = ImageSource.gallery,
+  }) async {
+    final image = await pickScheduleImage(source);
+    if (image == null) return null;
+    return await extractShiftFromXFile(image, kisiAdi: kisiAdi);
   }
 }

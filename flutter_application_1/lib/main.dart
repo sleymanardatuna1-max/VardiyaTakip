@@ -37,7 +37,6 @@ void main() async {
     await remoteConfig.setDefaults(const {
       'gemini_model': 'gemini-2.5-flash',
       'ai_enabled': true,
-      'ai_backend': 'google',
     });
     // setDefaults sonrası hemen ilk değerlerle yapılandır (sıfır bekleme)
     AIService.setupFromRemoteConfig(remoteConfig);

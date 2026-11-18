@@ -29,41 +29,38 @@ class ShiftExtractionHelper {
     final ImageSource source = selection.source;
     String? currentKisiAdi = selection.kisiAdi;
 
+    final XFile? image = await AIService.pickScheduleImage(source);
+    if (image == null) return;
+
     onLoadingChanged?.call(true);
 
     try {
-      List<String>? cikarilanDongu;
+      late final List<String> cikarilanDongu;
 
       while (true) {
         try {
-          cikarilanDongu = await AIService.extractShiftFromImage(
-            source: source,
+          cikarilanDongu = await AIService.extractShiftFromXFile(
+            image,
             kisiAdi: currentKisiAdi,
           );
-          break; // Başarılı veya kullanıcı görsel seçiminden vazgeçti
-        } on AIServiceException catch (e) {
-          // Birden fazla kişi tespit edildiğinde kullanıcıya adını sorma diyaloğu
-          if (e.message.contains('birden fazla kişi') && context.mounted) {
-            onLoadingChanged?.call(false);
-            final String? yeniKisi = await _kisiAdiSorDiyalogu(context, currentKisiAdi);
-            if (!context.mounted) return;
+          break; // Başarılı
+        } on AmbiguousPersonException catch (_) {
+          if (!context.mounted) return;
+          onLoadingChanged?.call(false);
+          final String? yeniKisi = await _kisiAdiSorDiyalogu(context, currentKisiAdi);
+          if (!context.mounted) return;
 
-            if (yeniKisi != null && yeniKisi.trim().isNotEmpty) {
-              currentKisiAdi = yeniKisi.trim();
-              onLoadingChanged?.call(true);
-              continue; // Yeni kişi adıyla tekrar dene
-            } else {
-              return; // Kullanıcı iptal etti
-            }
+          if (yeniKisi != null && yeniKisi.trim().isNotEmpty) {
+            currentKisiAdi = yeniKisi.trim();
+            onLoadingChanged?.call(true);
+            continue; // Yeni kişi adıyla tekrar dene
+          } else {
+            return; // Kullanıcı iptal etti
           }
-          rethrow;
         }
       }
 
       if (!context.mounted) return;
-      if (cikarilanDongu == null) {
-        return; // Kullanıcı fotoğraf seçmedi
-      }
       if (cikarilanDongu.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Fotoğraf analiz edilemedi, daha net bir fotoğraf deneyin.')),
@@ -77,7 +74,7 @@ class ShiftExtractionHelper {
       final List<String>? onaylananDongu = await Navigator.push<List<String>>(
         context,
         MaterialPageRoute(
-          builder: (ctx) => ShiftPreviewScreen(initialCycle: cikarilanDongu!),
+          builder: (ctx) => ShiftPreviewScreen(initialCycle: cikarilanDongu),
         ),
       );
 

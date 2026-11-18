@@ -90,7 +90,7 @@ void main() {
       );
     });
 
-    test('status "belirsiz_kisi" olduğunda kişi adı yönlendirmesi yapar', () {
+    test('status "belirsiz_kisi" olduğunda AmbiguousPersonException fırlatır', () {
       const ambiguousPersonJson = '''
       {
         "status": "belirsiz_kisi",
@@ -100,7 +100,7 @@ void main() {
 
       expect(
         () => AIService.parseAndValidateShiftJson(ambiguousPersonJson),
-        throwsA(isA<AIServiceException>().having(
+        throwsA(isA<AmbiguousPersonException>().having(
           (e) => e.message,
           'message',
           contains('Çizelgede birden fazla kişi var, adını yazın'),
