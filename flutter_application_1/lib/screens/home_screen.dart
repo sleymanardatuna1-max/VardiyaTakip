@@ -6,7 +6,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import '../theme.dart';
 import '../services/shift_service.dart';
 import '../services/ai_service.dart';
-import '../models.dart';
+import '../services/shift_extraction_helper.dart';
 import '../constants.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -81,102 +81,19 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _fotograftanVardiyaCikar() async {
-    setState(() => _fotoAnalizEdiliyor = true);
-    try {
-      List<String>? cikarilanDongu = await AIService.extractShiftFromImage();
-      if (!mounted) return;
-      if (cikarilanDongu == null) {
-        setState(() => _fotoAnalizEdiliyor = false);
-        return;
-      }
-      if (cikarilanDongu.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Fotoğraf analiz edilemedi, daha net bir fotoğraf deneyin.')),
-        );
-        setState(() => _fotoAnalizEdiliyor = false);
-        return;
-      }
-
-      bool donguTekrarEtsin = true;
-      if (cikarilanDongu.length >= 20) {
-        final bool? tekrar = await showDialog<bool>(
-          context: context,
-          barrierDismissible: false,
-          builder: (ctx) => AlertDialog(
-            backgroundColor: AppTheme.cardColor,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            title: const Text('Çizelge Tekrarı', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-            content: const Text(
-              'Bu bir aylık çizelge mi? Tekrar etsin mi?',
-              style: TextStyle(color: Colors.white70),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Tekrar Etmesin', style: TextStyle(color: AppTheme.textGray)),
-              ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primaryColor, foregroundColor: Colors.black),
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Tekrar Etsin', style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
-            ],
-          ),
-        );
-        donguTekrarEtsin = tekrar ?? true;
-      }
-
-      if (!mounted) return;
-
-      DateTime? secilenTarih = await showDatePicker(
-        context: context,
-        initialDate: DateTime.now(),
-        firstDate: DateTime(2023),
-        lastDate: DateTime(2040),
-        helpText: 'VARDIYANIN BAŞLADIĞI İLK GÜNÜ SEÇİN',
-        cancelText: 'İPTAL',
-        confirmText: 'TAKVİME UYGULA',
-      );
-
-      if (!mounted) return;
-      if (secilenTarih == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Tarih seçilmediği için işlem iptal edildi.')),
-        );
-        setState(() => _fotoAnalizEdiliyor = false);
-        return;
-      }
-
-      await _s.saveSettings(secilenTarih, VardiyaSistemi.ozelDuzen, cikarilanDongu, donguTekrarEtsin: donguTekrarEtsin);
-      await _s.bildirimIzniniIste();
-      _s.widgetGuncelle();
-      _s.gelecekBildirimleriKur();
-
-      if (!mounted) return;
-      setState(() {});
-      widget.onRefresh();
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Takvim fotoğraftan başarıyla oluşturuldu!'), backgroundColor: Colors.green),
-        );
-      }
-    } on AIServiceException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message), backgroundColor: Colors.red),
-        );
-      }
-    } catch (e, st) {
-      debugPrint('HomeScreen Fotoğraf Tarama Hatası: $e\n$st');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Fotoğraf analiz edilemedi, daha net bir fotoğraf deneyin.'), backgroundColor: Colors.red),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _fotoAnalizEdiliyor = false);
-    }
+    await ShiftExtractionHelper.baslat(
+      context: context,
+      shiftService: _s,
+      onCompleted: () {
+        if (mounted) {
+          setState(() {});
+          widget.onRefresh();
+        }
+      },
+      onLoadingChanged: (loading) {
+        if (mounted) setState(() => _fotoAnalizEdiliyor = loading);
+      },
+    );
   }
 
   void _mesaiGirisPaneliAc(DateTime tarih) {

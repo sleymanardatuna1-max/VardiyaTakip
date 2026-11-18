@@ -12,6 +12,7 @@ import '../theme.dart';
 import '../models.dart';
 import '../services/shift_service.dart';
 import '../services/ai_service.dart';
+import '../services/shift_extraction_helper.dart';
 import '../constants.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -54,93 +55,20 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
 
   // --- FOTOĞRAFTAN VARDİYA ÇIKAR ---
   void _scanImage() async {
-    setState(() => _scanning = true);
-    try {
-      List<String>? newCycle = await AIService.extractShiftFromImage();
-      if (!mounted) return;
-
-      if (newCycle == null) {
-        setState(() => _scanning = false);
-        return;
-      }
-      if (newCycle.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Fotoğraf analiz edilemedi, daha net bir fotoğraf deneyin.')),
-        );
-        setState(() => _scanning = false);
-        return;
-      }
-
-      bool donguTekrarEtsin = true;
-      if (newCycle.length >= 20) {
-        final bool? tekrar = await showDialog<bool>(
-          context: context,
-          barrierDismissible: false,
-          builder: (ctx) => AlertDialog(
-            backgroundColor: AppTheme.cardColor,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            title: const Text('Çizelge Tekrarı', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-            content: const Text(
-              'Bu bir aylık çizelge mi? Tekrar etsin mi?',
-              style: TextStyle(color: Colors.white70),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Tekrar Etmesin', style: TextStyle(color: AppTheme.textGray)),
-              ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primaryColor, foregroundColor: Colors.black),
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Tekrar Etsin', style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
-            ],
-          ),
-        );
-        donguTekrarEtsin = tekrar ?? true;
-      }
-
-      if (!mounted) return;
-
-      DateTime? selectedDate = await showDatePicker(
-        context: context,
-        initialDate: DateTime.now(),
-        firstDate: DateTime(2023),
-        lastDate: DateTime(2040),
-        helpText: 'VARDIYANIN BAŞLADIĞI İLK GÜNÜ SEÇİN',
-        cancelText: 'İPTAL',
-        confirmText: 'TAKVİME UYGULA',
-      );
-
-      if (selectedDate != null) {
-        await _s.saveSettings(selectedDate, VardiyaSistemi.ozelDuzen, newCycle, donguTekrarEtsin: donguTekrarEtsin);
-        await _s.bildirimIzniniIste();
-        _bildirimDurumunuKontrolEt();
-        _s.widgetGuncelle();
-        _s.gelecekBildirimleriKur();
-        widget.onRefresh();
+    await ShiftExtractionHelper.baslat(
+      context: context,
+      shiftService: _s,
+      onCompleted: () {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Takvim fotoğraftan başarıyla oluşturuldu!'), backgroundColor: Colors.green),
-          );
+          widget.onRefresh();
+          setState(() {});
         }
-      }
-    } on AIServiceException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message), backgroundColor: Colors.red),
-        );
-      }
-    } catch (e, st) {
-      debugPrint('SettingsScreen Fotoğraf Tarama Hatası: $e\n$st');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Fotoğraf analiz edilemedi, daha net bir fotoğraf deneyin.'), backgroundColor: Colors.red),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _scanning = false);
-    }
+      },
+      onLoadingChanged: (loading) {
+        if (mounted) setState(() => _scanning = loading);
+      },
+      onSettingsChanged: _bildirimDurumunuKontrolEt,
+    );
   }
 
   // --- AYARLAR MENÜSÜ (Tam orijinal) ---

@@ -11,7 +11,7 @@ Vardiyalı çalışanlar (12/24, 12/36, 24/48, 2 Gündüz - 2 Gece - 2 Tatil ve 
 - **İstatistik ve Grafik:** Aylık çalışma saatleri, gündüz/akşam/gece/nöbet dağılımı ve ek mesai takibi.
 - **Ek Kazanç / Maaş Hesabı:** Saatlik ücret ve mesai katsayısına göre aylık ek mesai kazanç hesaplayıcısı.
 - **PDF Dışa Aktarma:** Seçilen ayın vardiya takvimini Türkçe karakter destekli olarak PDF formatında oluşturma ve paylaşma.
-- **Gizlilik ve Güvenlik:** Tüm vardiya ve mesai verileri kullanıcının kendi cihazında yerel olarak saklanır.
+- **Gizlilik ve Güvenlik:** Tüm vardiya ve mesai verileri kullanıcının kendi cihazında yerel olarak saklanır (isteğe bağlı çizelge analizi sırasında seçilen fotoğraf yalnızca döngü tespiti amacıyla Google Gemini modeline iletilir ve sunucularda saklanmaz).
 
 ## Firebase ve App Check Yapılandırması
 

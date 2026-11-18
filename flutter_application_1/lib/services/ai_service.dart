@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_ai/firebase_ai.dart';
 import 'package:firebase_remote_config/firebase_remote_config.dart';
@@ -46,12 +47,96 @@ class AIService {
     }
   }
 
-  static Future<List<String>?> extractShiftFromImage() async {
+  /// AI tarafından döndürülen JSON yanıtını ayrıştırır ve doğrular.
+  /// Birim testlerinde doğrudan test edilebilir.
+  static List<String> parseAndValidateShiftJson(String rawText) {
+    String cleaned = rawText.trim();
+    if (cleaned.startsWith('```json')) {
+      cleaned = cleaned.substring(7);
+    } else if (cleaned.startsWith('```')) {
+      cleaned = cleaned.substring(3);
+    }
+    if (cleaned.endsWith('```')) {
+      cleaned = cleaned.substring(0, cleaned.length - 3);
+    }
+    cleaned = cleaned.trim();
+
+    if (cleaned.isEmpty) {
+      throw AIServiceException('Çizelge okunamadı, daha net bir fotoğraf deneyin.');
+    }
+
+    dynamic decoded;
+    try {
+      decoded = jsonDecode(cleaned);
+    } catch (_) {
+      throw AIServiceException('Çizelge okunamadı, daha net bir fotoğraf deneyin.');
+    }
+
+    if (decoded is! Map<String, dynamic>) {
+      throw AIServiceException('Çizelge okunamadı, daha net bir fotoğraf deneyin.');
+    }
+
+    final status = decoded['status']?.toString();
+    if (status == 'belirsiz_kisi') {
+      throw AIServiceException('Çizelgede birden fazla kişi var, adını yazın');
+    }
+    if (status == 'okunamadi' || status != 'ok') {
+      throw AIServiceException('Çizelge okunamadı, daha net bir fotoğraf deneyin.');
+    }
+
+    final gunlerRaw = decoded['gunler'];
+    if (gunlerRaw is! List || gunlerRaw.isEmpty || gunlerRaw.length > 62) {
+      throw AIServiceException('Çizelge okunamadı, daha net bir fotoğraf deneyin.');
+    }
+
+    const validTypes = {'Gündüz', 'Akşam', 'Gece', 'Tatil'};
+    final timeRegex = RegExp(r'^\d{2}:\d{2}-\d{2}:\d{2}$');
+    final List<String> result = [];
+
+    for (final item in gunlerRaw) {
+      if (item is! Map) {
+        throw AIServiceException('Çizelge okunamadı, daha net bir fotoğraf deneyin.');
+      }
+      final tur = item['tur']?.toString().trim() ?? '';
+      final saat = item['saat']?.toString().trim() ?? '';
+
+      if (!validTypes.contains(tur)) {
+        throw AIServiceException('Çizelgede geçersiz vardiya türü tespit edildi.');
+      }
+
+      if (tur == 'Tatil') {
+        if (saat.isNotEmpty && !timeRegex.hasMatch(saat)) {
+          throw AIServiceException('Çizelgedeki çalışma saatleri anlaşılamadı.');
+        }
+        result.add('Tatil');
+      } else {
+        if (saat.isNotEmpty) {
+          if (!timeRegex.hasMatch(saat)) {
+            throw AIServiceException('Çizelgedeki çalışma saatleri anlaşılamadı.');
+          }
+          result.add('$tur|$saat');
+        } else {
+          result.add(tur);
+        }
+      }
+    }
+
+    if (result.isEmpty) {
+      throw AIServiceException('Çizelge okunamadı, daha net bir fotoğraf deneyin.');
+    }
+
+    return result;
+  }
+
+  static Future<List<String>?> extractShiftFromImage({
+    String? kisiAdi,
+    ImageSource source = ImageSource.gallery,
+  }) async {
     final ImagePicker picker = ImagePicker();
     final XFile? image = await picker.pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 1600,
-      imageQuality: 80,
+      source: source,
+      maxWidth: 2048,
+      imageQuality: 85,
     );
     if (image == null) return null;
 
@@ -66,17 +151,52 @@ class AIService {
           ? 'image/png'
           : 'image/jpeg';
 
-      const String promptText =
-          "Sen uzman bir insan kaynakları asistanısın. Bu fotoğraf bir vardiya çizelgesidir.\n"
-          "1. Tablodaki en belirgin veya işaretlenmiş kişinin çalışma döngüsünü tespit et.\n"
-          "2. Yazılı olan çalışma saatlerini analiz et.\n"
-          "3. Eğer gün Gündüz vardiyası ise ve saat varsa: 'Gündüz|08:00-16:00' formatında yaz. Saat yoksa sadece 'Gündüz' yaz.\n"
-          "4. Eğer gün Akşam veya Gece ise ve saat varsa: 'Gece|16:00-00:00' veya 'Gece|00:00-08:00' formatında yaz. Saat yoksa sadece 'Gece' yaz.\n"
-          "5. Eğer gün tatil, off veya izin ise sadece 'Tatil' yaz.\n"
-          "Bana SADECE elde ettiğin bu döngüyü aralarında virgül olacak şekilde liste halinde ver. Başka hiçbir açıklama ekleme.\n"
-          "Örnek Çıktı: Gündüz|08:00-16:00, Gündüz|08:00-16:00, Gece|16:00-00:00, Gece|16:00-00:00, Tatil, Tatil";
+      final String trimmedKisi = kisiAdi?.trim() ?? '';
+      final String kisiTalimati = trimmedKisi.isNotEmpty
+          ? "- Çizelgede '$trimmedKisi' isimli kişinin/satırın çalışma planını tespit et. SADECE bu kişinin satırını oku.\n"
+          : "- Çizelgede tek bir kişinin çalışma planı varsa onu oku. Eğer çizelgede birden fazla kişi/satır varsa ve hangisinin istendiği belirsizse tahmin yürütme; status alanını 'belirsiz_kisi' olarak dön ve gunler listesini boş bırak ([]).\n";
 
-      final model = _backend.generativeModel(model: _modelName);
+      final String promptText =
+          "Sen uzman bir insan kaynakları asistanısın. Bu fotoğraf bir çalışma/vardiya çizelgesidir.\n"
+          "Görevlerin:\n"
+          "$kisiTalimati"
+          "- Çizelge okunamıyorsa, metinler seçilemiyorsa, bulanıksa veya bir vardiya/çalışma planı içermiyorsa asla uydurma yapma; status alanını 'okunamadi' olarak dön ve gunler listesini boş bırak ([]).\n"
+          "- Vardiya türleri:\n"
+          "  * Gündüz vardiyası için tur: 'Gündüz'\n"
+          "  * Akşam vardiyası için tur: 'Akşam'\n"
+          "  * Gece vardiyası için tur: 'Gece'\n"
+          "  * İzin, tatil, istirahat, off günleri için tur: 'Tatil'\n"
+          "- Çalışma saatleri:\n"
+          "  * Eğer o güne ait başlangıç ve bitiş çalışma saati varsa saat alanına kesinlikle 'HH:mm-HH:mm' formatında (örn: '08:00-16:00', '16:00-00:00', '00:00-08:00', '08:00-20:00') yaz.\n"
+          "  * Tatil günlerinde veya saat bilgisi bulunmayan günlerde saat alanını boş metin (\"\") olarak bırak.\n"
+          "- Çıktıyı kesinlikle verilen JSON şemasına uygun olarak üret.";
+
+      final generationConfig = GenerationConfig(
+        temperature: 0,
+        responseMimeType: 'application/json',
+        responseSchema: Schema.object(
+          properties: {
+            'status': Schema.enumString(
+              enumValues: ['ok', 'okunamadi', 'belirsiz_kisi'],
+            ),
+            'gunler': Schema.array(
+              items: Schema.object(
+                properties: {
+                  'tur': Schema.enumString(
+                    enumValues: ['Gündüz', 'Akşam', 'Gece', 'Tatil'],
+                  ),
+                  'saat': Schema.string(),
+                },
+              ),
+            ),
+          },
+        ),
+      );
+
+      final model = _backend.generativeModel(
+        model: _modelName,
+        generationConfig: generationConfig,
+      );
       final content = Content.multi([
         TextPart(promptText),
         InlineDataPart(mimeType, imageBytes),
@@ -87,22 +207,7 @@ class AIService {
           .timeout(const Duration(seconds: 30));
 
       final aiYaniti = response.text?.trim() ?? '';
-
-      if (aiYaniti.isEmpty || aiYaniti.contains("HATA")) {
-        throw AIServiceException('Çizelge anlaşılamadı, daha net bir fotoğraf deneyin.');
-      }
-
-      List<String> cikarilanDongu = aiYaniti
-          .split(',')
-          .map((e) => e.trim().replaceAll("'", "").replaceAll('"', ''))
-          .where((e) => e.isNotEmpty)
-          .toList();
-
-      if (cikarilanDongu.isEmpty) {
-        throw AIServiceException('Çizelge anlaşılamadı, daha net bir fotoğraf deneyin.');
-      }
-
-      return cikarilanDongu;
+      return parseAndValidateShiftJson(aiYaniti);
     } on TimeoutException catch (e) {
       debugPrint('AIService Zaman Aşımı Hatası: $e');
       throw AIServiceException('İstek zaman aşımına uğradı, internet bağlantınızı kontrol edin.');
