@@ -133,24 +133,44 @@ void main() {
       );
     });
 
-    test('Geçersiz saat formatında (regex dışı) hata fırlatır', () {
-      const invalidTimeJson = '''
+    test('Bir günün saati bozuk olsa bile diğer günler döner ve bozuk gün saatsiz gelir', () {
+      const mixedTimeJson = '''
       {
         "status": "ok",
         "gunler": [
-          {"tur": "Gündüz", "saat": "8-16"}
+          {"tur": "Gündüz", "saat": "8-16"},
+          {"tur": "Akşam", "saat": "gecersiz-saat"},
+          {"tur": "Gece", "saat": "25:00-26:00"}
         ]
       }
       ''';
 
-      expect(
-        () => AIService.parseAndValidateShiftJson(invalidTimeJson),
-        throwsA(isA<AIServiceException>().having(
-          (e) => e.message,
-          'message',
-          contains('çalışma saatleri anlaşılamadı'),
-        )),
-      );
+      final result = AIService.parseAndValidateShiftJson(mixedTimeJson);
+      expect(result, [
+        'Gündüz|08:00-16:00',
+        'Akşam',
+        'Gece',
+      ]);
+    });
+
+    test('Nöbet türü saat alanı verilse bile düz Nöbet olarak döner', () {
+      const nobetJson = '''
+      {
+        "status": "ok",
+        "gunler": [
+          {"tur": "Nöbet", "saat": "08:00-08:00"},
+          {"tur": "Tatil", "saat": ""},
+          {"tur": "Nöbet", "saat": ""}
+        ]
+      }
+      ''';
+
+      final result = AIService.parseAndValidateShiftJson(nobetJson);
+      expect(result, [
+        'Nöbet',
+        'Tatil',
+        'Nöbet',
+      ]);
     });
 
     test('Tanımsız vardiya türünde hata fırlatır', () {
@@ -219,7 +239,7 @@ void main() {
       expect(res.limitAsildi, false);
     });
 
-    test('SharedPreferences ile limit dolunca checkAndIncrementDailyLimit AIServiceException fırlatır', () async {
+    test('SharedPreferences ile limit dolunca checkDailyLimit AIServiceException fırlatır', () async {
       SharedPreferences.setMockInitialValues({
         'ai_tarama_tarihi': AIService.bugunTarihKey(),
         'ai_tarama_sayisi': 10,
@@ -227,7 +247,7 @@ void main() {
       AIService.setDailyLimitForTesting(10);
 
       expect(
-        () => AIService.checkAndIncrementDailyLimit(),
+        () => AIService.checkDailyLimit(),
         throwsA(isA<AIServiceException>().having(
           (e) => e.message,
           'message',
@@ -236,7 +256,7 @@ void main() {
       );
     });
 
-    test('SharedPreferences ile limit aşılmadığında sayaç 1 artar', () async {
+    test('checkDailyLimit sayaç artırmaz, başarısız parse sonrası sayaç değişmez', () async {
       final bugun = AIService.bugunTarihKey();
       SharedPreferences.setMockInitialValues({
         'ai_tarama_tarihi': bugun,
@@ -244,9 +264,56 @@ void main() {
       });
       AIService.setDailyLimitForTesting(10);
 
-      await AIService.checkAndIncrementDailyLimit();
+      await AIService.checkDailyLimit();
+      expect(
+        () => AIService.parseAndValidateShiftJson('{"status": "okunamadi", "gunler": []}'),
+        throwsA(isA<AIServiceException>()),
+      );
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getInt('ai_tarama_sayisi'), 3);
+    });
+
+    test('SharedPreferences ile başarılı tarama sonrası incrementDailyCount sayacı 1 artırır', () async {
+      final bugun = AIService.bugunTarihKey();
+      SharedPreferences.setMockInitialValues({
+        'ai_tarama_tarihi': bugun,
+        'ai_tarama_sayisi': 3,
+      });
+      AIService.setDailyLimitForTesting(10);
+
+      await AIService.checkDailyLimit();
+      await AIService.incrementDailyCount();
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getInt('ai_tarama_sayisi'), 4);
+    });
+  });
+
+  group('AIService.normalizeSaat Unit Tests', () {
+    test('Geçerli farklı saat biçimlerini HH:mm-HH:mm formatına çevirir', () {
+      expect(AIService.normalizeSaat('08:00-16:00'), '08:00-16:00');
+      expect(AIService.normalizeSaat('8:00-16:00'), '08:00-16:00');
+      expect(AIService.normalizeSaat('08.00-16.00'), '08:00-16:00');
+      expect(AIService.normalizeSaat('08:00 - 16:00'), '08:00-16:00');
+      expect(AIService.normalizeSaat('08:00–16:00'), '08:00-16:00');
+      expect(AIService.normalizeSaat('08:00—16:00'), '08:00-16:00');
+      expect(AIService.normalizeSaat('08-16'), '08:00-16:00');
+      expect(AIService.normalizeSaat('8-16'), '08:00-16:00');
+    });
+
+    test('24:00 değerini 00:00 olarak normalize eder', () {
+      expect(AIService.normalizeSaat('16:00-24:00'), '16:00-00:00');
+      expect(AIService.normalizeSaat('24:00-08:00'), '00:00-08:00');
+      expect(AIService.normalizeSaat('16-24'), '16:00-00:00');
+    });
+
+    test('Aralık dışı veya çözülemeyen saatler için null döner', () {
+      expect(AIService.normalizeSaat('25:00-26:00'), isNull);
+      expect(AIService.normalizeSaat('24:30-08:00'), isNull);
+      expect(AIService.normalizeSaat('08:60-16:00'), isNull);
+      expect(AIService.normalizeSaat('99:99'), isNull);
+      expect(AIService.normalizeSaat('çöp metin'), isNull);
+      expect(AIService.normalizeSaat(''), isNull);
     });
   });
 }

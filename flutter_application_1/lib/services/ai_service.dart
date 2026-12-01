@@ -5,6 +5,7 @@ import 'package:firebase_ai/firebase_ai.dart';
 import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../constants.dart';
 
 class AIServiceException implements Exception {
   final String message;
@@ -19,7 +20,7 @@ class AmbiguousPersonException extends AIServiceException {
 }
 
 class AIService {
-  static const String _defaultModelName = 'gemini-2.5-flash';
+  static const String _defaultModelName = kDefaultGeminiModel;
   static String _modelName = _defaultModelName;
   static bool _isAiEnabled = true;
   static const int _defaultDailyLimit = 10;
@@ -37,13 +38,18 @@ class AIService {
   }
 
   // ignore: deprecated_member_use
-  static FirebaseAI get _backend => FirebaseAI.vertexAI();
+  static FirebaseAI get _backend => FirebaseAI.vertexAI(location: 'global');
 
   /// main() içinde Remote Config yüklendikten sonra senkron okuma için değişkenleri günceller.
   static void setupFromRemoteConfig(FirebaseRemoteConfig remoteConfig) {
     try {
       final configModel = remoteConfig.getString('gemini_model').trim();
-      _modelName = configModel.isNotEmpty ? configModel : _defaultModelName;
+      final isRetiredOrEmpty = configModel.isEmpty ||
+          configModel == 'TODO_MODEL_ADI' ||
+          configModel.startsWith('gemini-1.') ||
+          configModel.startsWith('gemini-2.0') ||
+          configModel.startsWith('gemini-2.5');
+      _modelName = isRetiredOrEmpty ? _defaultModelName : configModel;
       _isAiEnabled = remoteConfig.getBool('ai_enabled');
       final limit = remoteConfig.getInt('ai_gunluk_limit');
       _dailyLimit = limit > 0 ? limit : _defaultDailyLimit;
@@ -75,9 +81,9 @@ class AIService {
     return "${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}";
   }
 
-  /// Günlük tarama limitini kontrol eder ve sayacı bir artırır.
+  /// Günlük tarama limitini yalnızca kontrol eder, sayacı artırmaz.
   /// Limit aşılmışsa AIServiceException fırlatır.
-  static Future<void> checkAndIncrementDailyLimit() async {
+  static Future<void> checkDailyLimit() async {
     final prefs = await SharedPreferences.getInstance();
     final bugun = bugunTarihKey();
     final kayitliTarih = prefs.getString('ai_tarama_tarihi');
@@ -93,9 +99,75 @@ class AIService {
     if (sonuc.limitAsildi) {
       throw AIServiceException('Bugünlük tarama hakkın doldu, yarın tekrar dene.');
     }
+  }
+
+  /// Başarılı tarama sonrası günlük tarama sayacını 1 artırır.
+  static Future<void> incrementDailyCount() async {
+    final prefs = await SharedPreferences.getInstance();
+    final bugun = bugunTarihKey();
+    final kayitliTarih = prefs.getString('ai_tarama_tarihi');
+    final suankiSayi = prefs.getInt('ai_tarama_sayisi') ?? 0;
+
+    final sonuc = kontrolEtVeSayaciHesapla(
+      kayitliTarih: kayitliTarih,
+      bugunTarih: bugun,
+      suankiSayi: suankiSayi,
+      limit: _dailyLimit,
+    );
 
     await prefs.setString('ai_tarama_tarihi', bugun);
     await prefs.setInt('ai_tarama_sayisi', sonuc.yeniSayi);
+  }
+
+  /// Farklı saat formatlarını ('8:00-16:00', '08.00-16.00', '08:00–16:00', '08-16' vb.)
+  /// standart 'HH:mm-HH:mm' biçimine dönüştürür. Geçersiz değerler için null döner.
+  static String? normalizeSaat(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+
+    final match = RegExp(
+      r'^(\d{1,2})(?:[:.](\d{2}))?\s*[-–—]\s*(\d{1,2})(?:[:.](\d{2}))?$',
+    ).firstMatch(trimmed);
+    if (match == null) return null;
+
+    final startHour = int.tryParse(match.group(1)!);
+    final startMin = match.group(2) != null ? int.tryParse(match.group(2)!) : 0;
+    final endHour = int.tryParse(match.group(3)!);
+    final endMin = match.group(4) != null ? int.tryParse(match.group(4)!) : 0;
+
+    if (startHour == null || startMin == null || endHour == null || endMin == null) {
+      return null;
+    }
+
+    String? formatPart(int h, int m) {
+      if (h == 24 && m == 0) {
+        return '00:00';
+      }
+      if (h < 0 || h > 23 || m < 0 || m > 59) {
+        return null;
+      }
+      return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
+    }
+
+    final startStr = formatPart(startHour, startMin);
+    final endStr = formatPart(endHour, endMin);
+    if (startStr == null || endStr == null) return null;
+
+    return '$startStr-$endStr';
+  }
+
+  static ThinkingConfig? _buildThinkingConfig(String modelName) {
+    final lower = modelName.toLowerCase();
+    if (lower.contains('2.5-flash')) {
+      return ThinkingConfig.withThinkingBudget(0);
+    }
+    if (lower.contains('2.5-pro')) {
+      return ThinkingConfig.withThinkingBudget(128);
+    }
+    if (lower.contains('gemini-3')) {
+      return ThinkingConfig.withThinkingLevel(ThinkingLevel.low);
+    }
+    return null;
   }
 
   /// AI tarafından döndürülen JSON yanıtını ayrıştırır ve doğrular.
@@ -140,8 +212,7 @@ class AIService {
       throw AIServiceException('Çizelge okunamadı, daha net bir fotoğraf deneyin.');
     }
 
-    const validTypes = {'Gündüz', 'Akşam', 'Gece', 'Tatil'};
-    final timeRegex = RegExp(r'^\d{2}:\d{2}-\d{2}:\d{2}$');
+    const validTypes = {'Gündüz', 'Akşam', 'Gece', 'Nöbet', 'Tatil'};
     final List<String> result = [];
 
     for (final item in gunlerRaw) {
@@ -156,16 +227,13 @@ class AIService {
       }
 
       if (tur == 'Tatil') {
-        if (saat.isNotEmpty && !timeRegex.hasMatch(saat)) {
-          throw AIServiceException('Çizelgedeki çalışma saatleri anlaşılamadı.');
-        }
         result.add('Tatil');
+      } else if (tur == 'Nöbet') {
+        result.add('Nöbet');
       } else {
-        if (saat.isNotEmpty) {
-          if (!timeRegex.hasMatch(saat)) {
-            throw AIServiceException('Çizelgedeki çalışma saatleri anlaşılamadı.');
-          }
-          result.add('$tur|$saat');
+        final normalizedSaat = saat.isNotEmpty ? normalizeSaat(saat) : null;
+        if (normalizedSaat != null) {
+          result.add('$tur|$normalizedSaat');
         } else {
           result.add(tur);
         }
@@ -199,7 +267,7 @@ class AIService {
       throw AIServiceException('Yapay zeka servisi şu an kullanılamıyor.');
     }
 
-    await checkAndIncrementDailyLimit();
+    await checkDailyLimit();
 
     try {
       final Uint8List imageBytes = await image.readAsBytes();
@@ -216,20 +284,25 @@ class AIService {
           "Sen uzman bir insan kaynakları asistanısın. Bu fotoğraf bir çalışma/vardiya çizelgesidir.\n"
           "Görevlerin:\n"
           "$kisiTalimati"
-          "- Çizelge okunamıyorsa, metinler seçilemiyorsa, bulanıksa veya bir vardiya/çalışma planı içermiyorsa asla uydurma yapma; status alanını 'okunamadi' olarak dön ve gunler listesini boş bırak ([]).\n"
+          "- Çizelge okunamıyorsa, metinler seçilemiyorsa, bulanıksa veya bir vardiya/çalışma planı içermiyorsa asla tahmin yürütme ve uydurma yapma; emin olunmayan durumda status alanını 'okunamadi' olarak dön ve gunler listesini boş bırak ([]).\n"
+          "- Çizelgede G/A/N/İ/R, 'Gün/Gec/İzin' gibi harf veya kısa kodlar varsa, görselde lejant/açıklama bölümünü bul ve kodları ona göre eşle. Lejant yoksa ve kod belirsizse uydurma yapma, status alanını 'okunamadi' dön.\n"
+          "- Renkli hücreler varsa rengi görseldeki lejanttaki karşılığıyla eşle.\n"
+          "- Çizelge bir aylık ise günleri takvim sırasıyla (1'den ayın son gününe kadar), hiçbir günü atlamadan ve eklemeden döndür.\n"
           "- Vardiya türleri:\n"
           "  * Gündüz vardiyası için tur: 'Gündüz'\n"
           "  * Akşam vardiyası için tur: 'Akşam'\n"
           "  * Gece vardiyası için tur: 'Gece'\n"
-          "  * İzin, tatil, istirahat, off günleri için tur: 'Tatil'\n"
+          "  * 24 saatlik vardiya/nöbet günleri için tur: 'Nöbet'\n"
+          "  * İzin, tatil, istirahat, rapor, off günleri için tur: 'Tatil'\n"
           "- Çalışma saatleri:\n"
           "  * Eğer o güne ait başlangıç ve bitiş çalışma saati varsa saat alanına kesinlikle 'HH:mm-HH:mm' formatında (örn: '08:00-16:00', '16:00-00:00', '00:00-08:00', '08:00-20:00') yaz.\n"
-          "  * Tatil günlerinde veya saat bilgisi bulunmayan günlerde saat alanını boş metin (\"\") olarak bırak.\n"
+          "  * Tatil ve Nöbet günlerinde veya saat bilgisi bulunmayan günlerde saat alanını boş metin (\"\") olarak bırak.\n"
           "- Çıktıyı kesinlikle verilen JSON şemasına uygun olarak üret.";
 
       final generationConfig = GenerationConfig(
         temperature: 0,
         responseMimeType: 'application/json',
+        thinkingConfig: _buildThinkingConfig(_modelName),
         responseSchema: Schema.object(
           properties: {
             'status': Schema.enumString(
@@ -239,7 +312,7 @@ class AIService {
               items: Schema.object(
                 properties: {
                   'tur': Schema.enumString(
-                    enumValues: ['Gündüz', 'Akşam', 'Gece', 'Tatil'],
+                    enumValues: ['Gündüz', 'Akşam', 'Gece', 'Nöbet', 'Tatil'],
                   ),
                   'saat': Schema.string(),
                 },
@@ -260,10 +333,12 @@ class AIService {
 
       final response = await model
           .generateContent([content])
-          .timeout(const Duration(seconds: 30));
+          .timeout(const Duration(seconds: 60));
 
       final aiYaniti = response.text?.trim() ?? '';
-      return parseAndValidateShiftJson(aiYaniti);
+      final result = parseAndValidateShiftJson(aiYaniti);
+      await incrementDailyCount();
+      return result;
     } on TimeoutException catch (e) {
       debugPrint('AIService Zaman Aşımı Hatası: $e');
       throw AIServiceException('İstek zaman aşımına uğradı, internet bağlantınızı kontrol edin.');

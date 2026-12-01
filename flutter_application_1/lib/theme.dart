@@ -37,6 +37,7 @@ class AppTheme {
     if (shiftName.contains('Gündüz')) return Colors.orangeAccent;
     if (shiftName.contains('Akşam')) return Colors.orange;
     if (shiftName.contains('Gece')) return Colors.blueAccent;
+    if (shiftName.contains('Nöbet')) return const Color(0xFFAB47BC);
     if (shiftName.contains('Tatil')) return Colors.grey;
     return Colors.white;
   }

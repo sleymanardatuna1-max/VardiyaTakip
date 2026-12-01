@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/ai_service.dart';
 import '../theme.dart';
 
 class ShiftPreviewItem {
@@ -24,7 +25,7 @@ class ShiftPreviewScreen extends StatefulWidget {
 
 class _ShiftPreviewScreenState extends State<ShiftPreviewScreen> {
   final List<ShiftPreviewItem> _items = [];
-  final List<String> _validTypes = const ['Gündüz', 'Akşam', 'Gece', 'Tatil'];
+  final List<String> _validTypes = const ['Gündüz', 'Akşam', 'Gece', 'Nöbet', 'Tatil'];
 
   @override
   void initState() {
@@ -78,7 +79,6 @@ class _ShiftPreviewScreenState extends State<ShiftPreviewScreen> {
   }
 
   void _onayla() {
-    final timeRegex = RegExp(r'^\d{2}:\d{2}-\d{2}:\d{2}$');
     final List<String> result = [];
 
     for (int i = 0; i < _items.length; i++) {
@@ -88,9 +88,12 @@ class _ShiftPreviewScreenState extends State<ShiftPreviewScreen> {
 
       if (tur == 'Tatil') {
         result.add('Tatil');
+      } else if (tur == 'Nöbet') {
+        result.add('Nöbet');
       } else {
         if (saat.isNotEmpty) {
-          if (!timeRegex.hasMatch(saat)) {
+          final normalizedSaat = AIService.normalizeSaat(saat);
+          if (normalizedSaat == null) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text('${i + 1}. gün için saat formatı geçersiz (örn: 08:00-16:00).'),
@@ -99,7 +102,7 @@ class _ShiftPreviewScreenState extends State<ShiftPreviewScreen> {
             );
             return;
           }
-          result.add('$tur|$saat');
+          result.add('$tur|$normalizedSaat');
         } else {
           result.add(tur);
         }
@@ -171,7 +174,7 @@ class _ShiftPreviewScreenState extends State<ShiftPreviewScreen> {
                 itemBuilder: (context, index) {
                   final item = _items[index];
                   final shiftColor = AppTheme.getShiftColor(item.tur);
-                  final isTatil = item.tur == 'Tatil';
+                  final isSaatsiz = item.tur == 'Tatil' || item.tur == 'Nöbet';
 
                   return Card(
                     color: AppTheme.cardColor,
@@ -238,7 +241,7 @@ class _ShiftPreviewScreenState extends State<ShiftPreviewScreen> {
                                   if (selected) {
                                     setState(() {
                                       item.tur = type;
-                                      if (type == 'Tatil') {
+                                      if (type == 'Tatil' || type == 'Nöbet') {
                                         item.saatController.text = '';
                                       } else if (item.saatController.text.isEmpty) {
                                         if (type == 'Gündüz') item.saatController.text = '08:00-16:00';
@@ -252,8 +255,8 @@ class _ShiftPreviewScreenState extends State<ShiftPreviewScreen> {
                             }).toList(),
                           ),
 
-                          // Çalışma Saati Girişi (Tatil değilse)
-                          if (!isTatil) ...[
+                          // Çalışma Saati Girişi (Tatil veya Nöbet değilse)
+                          if (!isSaatsiz) ...[
                             const SizedBox(height: 10),
                             Row(
                               children: [

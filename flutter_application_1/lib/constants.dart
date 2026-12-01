@@ -31,6 +31,8 @@ String formatTarihTr(DateTime date, [String pattern = 'dd MMMM yyyy • EEEE']) 
   }
 }
 
+const String kDefaultGeminiModel = 'gemini-3.8-flash';
+
 const String kGoogleServerClientId =
     '1027627935829-vajhmctdd2noeteftldcr7qcmvaq4h0q.apps.googleusercontent.com';
 

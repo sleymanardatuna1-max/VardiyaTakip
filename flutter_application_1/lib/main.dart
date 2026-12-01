@@ -59,7 +59,7 @@ void main() async {
   try {
     final remoteConfig = FirebaseRemoteConfig.instance;
     await remoteConfig.setDefaults(const {
-      'gemini_model': 'gemini-2.5-flash',
+      'gemini_model': kDefaultGeminiModel,
       'ai_enabled': true,
       'ai_gunluk_limit': 10,
     });
