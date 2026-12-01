@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 import '../models.dart';
 import '../services/ai_service.dart';
 import '../services/shift_service.dart';
+import '../services/analytics_service.dart';
 import '../screens/shift_preview_screen.dart';
 import '../theme.dart';
 
@@ -33,6 +34,7 @@ class ShiftExtractionHelper {
     if (image == null) return;
 
     onLoadingChanged?.call(true);
+    await AnalyticsService.logFotoTaramaBasladi();
 
     try {
       late final List<String> cikarilanDongu;
@@ -43,6 +45,7 @@ class ShiftExtractionHelper {
             image,
             kisiAdi: currentKisiAdi,
           );
+          await AnalyticsService.logFotoTaramaBasarili();
           break; // Başarılı
         } on AmbiguousPersonException catch (_) {
           if (!context.mounted) return;
@@ -159,12 +162,14 @@ class ShiftExtractionHelper {
         );
       }
     } on AIServiceException catch (e) {
+      await AnalyticsService.logFotoTaramaHata('ai_servis_hatasi');
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(e.message), backgroundColor: Colors.red),
         );
       }
     } catch (e, st) {
+      await AnalyticsService.logFotoTaramaHata('genel_hata');
       debugPrint('ShiftExtractionHelper Hatası: $e\n$st');
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -331,7 +336,9 @@ class ShiftExtractionHelper {
       },
     );
 
-    kisiController.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      kisiController.dispose();
+    });
     return result;
   }
 
@@ -379,7 +386,9 @@ class ShiftExtractionHelper {
         ],
       ),
     );
-    tc.dispose();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      tc.dispose();
+    });
     return result;
   }
 }

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 import '../models.dart';
+import 'analytics_service.dart';
 
 final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
 const _widgetChannel = MethodChannel('com.vardiya.widget/update');
@@ -18,6 +19,30 @@ class ShiftService {
   Map<String, double> mesaiKayitlari = {};
   List<String> kayitliOzelDongu = [];
   bool kayitliDonguTekrarEtsin = true;
+  bool _hasConfiguredShift = false;
+  bool get hasConfiguredShift => _hasConfiguredShift;
+
+  /// Test edilebilir bildirim zamanı hesaplayıcı
+  static DateTime hesaplaBildirimZamani(DateTime baslangic, int oncesiSaat) {
+    return baslangic.subtract(Duration(hours: oncesiSaat));
+  }
+
+  /// Test edilebilir bildirim metni oluşturucu
+  static String bildirimMetniOlustur(String vardiya, int oncesiSaat) {
+    final temizVardiya = vardiya.replaceAll('\n', ' ');
+    return '$temizVardiya vardiyanız $oncesiSaat saat sonra başlıyor!';
+  }
+
+  Future<int> getBildirimOncesiSaat() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getInt('bildirim_oncesi_saat') ?? 2;
+  }
+
+  Future<void> setBildirimOncesiSaat(int saat) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('bildirim_oncesi_saat', saat);
+    await gelecekBildirimleriKur();
+  }
 
   Future<void> loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
@@ -41,6 +66,7 @@ class ShiftService {
         : VardiyaSistemi.sistem12_24;
 
     if (kayitliTarih != null) {
+      _hasConfiguredShift = true;
       calculator = ShiftCalculator(
         DateTime.parse(kayitliTarih),
         kayitliSistem,
@@ -48,6 +74,7 @@ class ShiftService {
         donguTekrarEtsin: kayitliDonguTekrarEtsin,
       );
     } else {
+      _hasConfiguredShift = false;
       calculator = ShiftCalculator(DateTime.now(), VardiyaSistemi.sistem12_24);
     }
   }
@@ -59,6 +86,7 @@ class ShiftService {
     await prefs.setString('ozel_dongu', jsonEncode(customCycle));
     await prefs.setBool('dongu_tekrar_etsin', donguTekrarEtsin);
 
+    _hasConfiguredShift = true;
     kayitliOzelDongu = List.from(customCycle);
     kayitliDonguTekrarEtsin = donguTekrarEtsin;
     calculator = ShiftCalculator(
@@ -72,6 +100,7 @@ class ShiftService {
   Future<void> saveMesai(String tarihKey, double? saat) async {
     if (saat != null && saat > 0) {
       mesaiKayitlari[tarihKey] = saat;
+      AnalyticsService.logMesaiEklendi();
     } else {
       mesaiKayitlari.remove(tarihKey);
     }
@@ -88,7 +117,9 @@ class ShiftService {
     await prefs.remove('mesai_verileri');
     await prefs.remove('saatlik_ucret');
     await prefs.remove('mesai_carpan');
+    await prefs.remove('onboarding_tamam');
 
+    _hasConfiguredShift = false;
     mesaiKayitlari.clear();
     kayitliOzelDongu.clear();
     kayitliDonguTekrarEtsin = true;
@@ -106,6 +137,7 @@ class ShiftService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
 
+    _hasConfiguredShift = false;
     mesaiKayitlari.clear();
     kayitliOzelDongu.clear();
     kayitliDonguTekrarEtsin = true;
@@ -124,7 +156,7 @@ class ShiftService {
     try {
       Map<String, dynamic> gelecekVardiyalar = {};
       DateTime bugun = DateTime.now();
-      for (int i = 0; i < 60; i++) {
+      for (int i = 0; i < 180; i++) {
         DateTime hedef = bugun.add(Duration(days: i));
         String tarihKey = "${hedef.year}-${hedef.month.toString().padLeft(2, '0')}-${hedef.day.toString().padLeft(2, '0')}";
         String vardiyaMetni = calculator!.getShiftType(hedef);
@@ -156,9 +188,15 @@ class ShiftService {
       await flutterLocalNotificationsPlugin.cancelAll();
       if (calculator == null) return;
 
+      final oncesiSaat = await getBildirimOncesiSaat();
+      if (oncesiSaat <= 0) {
+        // Bildirimler kullanıcı tarafından kapatılmış
+        return;
+      }
+
       final timeRegex = RegExp(r'(\d{1,2}):(\d{2})');
 
-      for (int i = 0; i < 14; i++) {
+      for (int i = 0; i < 45; i++) {
         try {
           DateTime kontrolGunu = DateTime.now().add(Duration(days: i));
           String vardiya = calculator!.getShiftType(kontrolGunu);
@@ -203,15 +241,13 @@ class ShiftService {
             baslangicDakika,
           );
 
-          // Bildirim 2 saat önce (gece 00:00 başlıyorsa bir önceki gün 22:00'a kayar)
-          DateTime bildirimZamani = vardiyaBaslangici.subtract(const Duration(hours: 2));
+          DateTime bildirimZamani = hesaplaBildirimZamani(vardiyaBaslangici, oncesiSaat);
 
           if (bildirimZamani.isAfter(DateTime.now())) {
-            String temizVardiya = vardiya.replaceAll('\n', ' ');
             await flutterLocalNotificationsPlugin.zonedSchedule(
               i,
               'Vardiya Hatırlatıcı',
-              '$temizVardiya vardiyanız 2 saat sonra başlıyor!',
+              bildirimMetniOlustur(vardiya, oncesiSaat),
               tz.TZDateTime.from(bildirimZamani, tz.local),
               const NotificationDetails(
                 android: AndroidNotificationDetails(
@@ -253,7 +289,9 @@ class ShiftService {
       final androidPlugin = flutterLocalNotificationsPlugin
           .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
       final bool? granted = await androidPlugin?.requestNotificationsPermission();
-      return granted ?? false;
+      final bool izinVerildi = granted ?? false;
+      await AnalyticsService.logBildirimIzni(izinVerildi);
+      return izinVerildi;
     } catch (e) {
       debugPrint('bildirimIzniniIste hatası: $e');
       return false;

@@ -34,8 +34,8 @@ class MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       final now = DateTime.now();
-      if (now.difference(_sonYenilemeZamani).inHours >= 1) {
-        debugPrint('MainScreen resumed: 1 saatten fazla geçti, bildirim ve widget güncelleniyor.');
+      if (now.difference(_sonYenilemeZamani).inHours >= 6) {
+        debugPrint('MainScreen resumed: 6 saatten fazla geçti, bildirim ve widget güncelleniyor.');
         _baslangicGuncellemeleri();
       }
     }

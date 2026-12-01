@@ -70,8 +70,9 @@ class _ShiftPreviewScreenState extends State<ShiftPreviewScreen> {
       );
       return;
     }
-    setState(() {
-      final removed = _items.removeAt(index);
+    final removed = _items.removeAt(index);
+    setState(() {});
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       removed.dispose();
     });
   }

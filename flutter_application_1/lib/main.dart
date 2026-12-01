@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'firebase_options.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
@@ -10,17 +11,40 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
+import 'package:intl/intl.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'theme.dart';
 import 'main_screen.dart';
+import 'screens/onboarding_screen.dart';
 import 'services/shift_service.dart';
 import 'services/ai_service.dart';
 import 'constants.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await initializeDateFormatting('tr_TR', null);
+    await initializeDateFormatting('tr', null);
+    Intl.defaultLocale = 'tr_TR';
+  } catch (e) {
+    debugPrint('initializeDateFormatting hatası: $e');
+  }
   
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  // Crashlytics hata yakalama yapılandırması
+  FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
+  PlatformDispatcher.instance.onError = (error, stack) {
+    FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+    return true;
+  };
+  if (kDebugMode) {
+    await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(false);
+  }
 
   // App Check: Debug modunda debug provider, release modunda Play Integrity
   try {
@@ -37,6 +61,7 @@ void main() async {
     await remoteConfig.setDefaults(const {
       'gemini_model': 'gemini-2.5-flash',
       'ai_enabled': true,
+      'ai_gunluk_limit': 10,
     });
     // setDefaults sonrası hemen ilk değerlerle yapılandır (sıfır bekleme)
     AIService.setupFromRemoteConfig(remoteConfig);
@@ -79,6 +104,17 @@ class VardiyaApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Vardiya Takip',
       theme: AppTheme.darkTheme,
+      localizationsDelegates: [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: const [
+        Locale('tr', 'TR'),
+        Locale('tr'),
+        Locale('en', 'US'),
+      ],
+      locale: const Locale('tr', 'TR'),
       home: const AuthYonetici(), 
     );
   }
@@ -97,8 +133,37 @@ class AuthYonetici extends StatelessWidget {
             body: Center(child: CircularProgressIndicator(color: AppTheme.primaryColor)),
           );
         }
-        if (snapshot.hasData) return const MainScreen();
+        if (snapshot.hasData) return const BaslangicYonlendirici();
         return const GirisEkrani();
+      },
+    );
+  }
+}
+
+class BaslangicYonlendirici extends StatelessWidget {
+  const BaslangicYonlendirici({super.key});
+
+  Future<bool> _onboardingGerekiyorMu() async {
+    final prefs = await SharedPreferences.getInstance();
+    final bool onboardingTamam = prefs.getBool('onboarding_tamam') ?? false;
+    final String? baslangicTarihi = prefs.getString('baslangic_tarihi');
+    return !onboardingTamam && baslangicTarihi == null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<bool>(
+      future: _onboardingGerekiyorMu(),
+      builder: (context, snapshot) {
+        if (!snapshot.hasData) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator(color: AppTheme.primaryColor)),
+          );
+        }
+        if (snapshot.data == true) {
+          return const OnboardingScreen();
+        }
+        return const MainScreen();
       },
     );
   }
@@ -143,11 +208,19 @@ class _GirisEkraniState extends State<GirisEkrani> {
       await FirebaseAuth.instance.signInAnonymously();
     } catch (e) {
       debugPrint('Misafir girişi hatası (çevrimdışı modda devam ediliyor): $e');
-      // Çevrimdışı ilk açılış: Firebase bağlantısı kurulamazsa kullanıcıyı engelleme, yerel modda MainScreen'e geç
+      // Çevrimdışı ilk açılış: Firebase bağlantısı kurulamazsa kullanıcıyı engelleme, yerel modda devam et
       if (mounted) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const MainScreen()),
-        );
+        final prefs = await SharedPreferences.getInstance();
+        final bool onboardingTamam = prefs.getBool('onboarding_tamam') ?? false;
+        final String? baslangicTarihi = prefs.getString('baslangic_tarihi');
+        final Widget hedef = (!onboardingTamam && baslangicTarihi == null)
+            ? const OnboardingScreen()
+            : const MainScreen();
+        if (mounted) {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => hedef),
+          );
+        }
         return;
       }
     } finally {
@@ -177,33 +250,48 @@ class _GirisEkraniState extends State<GirisEkrani> {
                   ? const CircularProgressIndicator(color: AppTheme.primaryColor)
                   : Column(
                       children: [
+                        // Birincil Buton: Hemen Başla (Misafir Girişi)
                         SizedBox(
                           width: double.infinity,
                           height: 55,
-                          child: ElevatedButton.icon(
+                          child: ElevatedButton(
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.white,
-                              foregroundColor: Colors.black87,
+                              backgroundColor: AppTheme.primaryColor,
+                              foregroundColor: Colors.black,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                              elevation: 0,
+                            ),
+                            onPressed: _misafirOlarakGirisYap,
+                            child: const Text(
+                              "Hemen Başla",
+                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        // İkincil Buton: Google ile Giriş Yap
+                        SizedBox(
+                          width: double.infinity,
+                          height: 55,
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.white,
+                              side: const BorderSide(color: Colors.white30),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
                             ),
-                            icon: const Icon(Icons.mail, color: Colors.redAccent), 
-                            label: const Text("Google ile Giriş Yap", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                            icon: const Icon(Icons.mail_outline, color: Colors.white70),
+                            label: const Text(
+                              "Google ile Giriş Yap",
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white),
+                            ),
                             onPressed: _googleIleGirisYap,
                           ),
                         ),
-                        const SizedBox(height: 15),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 55,
-                          child: OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: Colors.white70,
-                              side: const BorderSide(color: Colors.white38),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                            ),
-                            onPressed: _misafirOlarakGirisYap,
-                            child: const Text("Giriş Yapmadan Devam Et", style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                          ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          "Hesabını bağlarsan ileride yedekleme özelliğinden yararlanabilirsin.",
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 12, color: Colors.white54),
                         ),
                       ],
                     ),

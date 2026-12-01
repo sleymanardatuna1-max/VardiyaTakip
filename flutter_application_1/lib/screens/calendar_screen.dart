@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:table_calendar/table_calendar.dart';
-import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import '../theme.dart';
 import '../services/shift_service.dart';
+import '../constants.dart';
 
 class CalendarScreen extends StatefulWidget {
   final VoidCallback onRefresh;
@@ -169,7 +169,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(DateFormat('dd MMMM yyyy • EEEE', 'tr_TR').format(_selectedDay), style: TextStyle(color: AppTheme.textGray, fontSize: 13)),
+                  Text(formatTarihTr(_selectedDay), style: TextStyle(color: AppTheme.textGray, fontSize: 13)),
                   const SizedBox(height: 15),
                   Row(
                     children: [

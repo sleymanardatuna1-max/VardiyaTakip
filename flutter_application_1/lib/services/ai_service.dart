@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:firebase_ai/firebase_ai.dart';
 import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class AIServiceException implements Exception {
   final String message;
@@ -21,9 +22,19 @@ class AIService {
   static const String _defaultModelName = 'gemini-2.5-flash';
   static String _modelName = _defaultModelName;
   static bool _isAiEnabled = true;
+  static const int _defaultDailyLimit = 10;
+  static int _dailyLimit = _defaultDailyLimit;
 
   /// Remote Config'ten gelen değere göre özelliğin aktif olup olmadığını senkron döndürür.
   static bool get isAvailable => _isAiEnabled;
+
+  /// Günlük AI tarama limiti (varsayılan 10)
+  static int get dailyLimit => _dailyLimit;
+
+  @visibleForTesting
+  static void setDailyLimitForTesting(int limit) {
+    _dailyLimit = limit;
+  }
 
   // ignore: deprecated_member_use
   static FirebaseAI get _backend => FirebaseAI.vertexAI();
@@ -34,12 +45,57 @@ class AIService {
       final configModel = remoteConfig.getString('gemini_model').trim();
       _modelName = configModel.isNotEmpty ? configModel : _defaultModelName;
       _isAiEnabled = remoteConfig.getBool('ai_enabled');
-      debugPrint('AIService Remote Config: model=$_modelName, ai_enabled=$_isAiEnabled');
+      final limit = remoteConfig.getInt('ai_gunluk_limit');
+      _dailyLimit = limit > 0 ? limit : _defaultDailyLimit;
+      debugPrint('AIService Remote Config: model=$_modelName, ai_enabled=$_isAiEnabled, limit=$_dailyLimit');
     } catch (e) {
       debugPrint('AIService Remote Config okuma hatası: $e');
       _modelName = _defaultModelName;
       _isAiEnabled = true;
+      _dailyLimit = _defaultDailyLimit;
     }
+  }
+
+  /// Günlük limit durumunu test edilebilir saf fonksiyon olarak hesaplar.
+  static ({int yeniSayi, bool limitAsildi}) kontrolEtVeSayaciHesapla({
+    required String? kayitliTarih,
+    required String bugunTarih,
+    required int suankiSayi,
+    required int limit,
+  }) {
+    int sayi = (kayitliTarih == bugunTarih) ? suankiSayi : 0;
+    if (sayi >= limit) {
+      return (yeniSayi: sayi, limitAsildi: true);
+    }
+    return (yeniSayi: sayi + 1, limitAsildi: false);
+  }
+
+  static String bugunTarihKey([DateTime? now]) {
+    final d = now ?? DateTime.now();
+    return "${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}";
+  }
+
+  /// Günlük tarama limitini kontrol eder ve sayacı bir artırır.
+  /// Limit aşılmışsa AIServiceException fırlatır.
+  static Future<void> checkAndIncrementDailyLimit() async {
+    final prefs = await SharedPreferences.getInstance();
+    final bugun = bugunTarihKey();
+    final kayitliTarih = prefs.getString('ai_tarama_tarihi');
+    final suankiSayi = prefs.getInt('ai_tarama_sayisi') ?? 0;
+
+    final sonuc = kontrolEtVeSayaciHesapla(
+      kayitliTarih: kayitliTarih,
+      bugunTarih: bugun,
+      suankiSayi: suankiSayi,
+      limit: _dailyLimit,
+    );
+
+    if (sonuc.limitAsildi) {
+      throw AIServiceException('Bugünlük tarama hakkın doldu, yarın tekrar dene.');
+    }
+
+    await prefs.setString('ai_tarama_tarihi', bugun);
+    await prefs.setInt('ai_tarama_sayisi', sonuc.yeniSayi);
   }
 
   /// AI tarafından döndürülen JSON yanıtını ayrıştırır ve doğrular.
@@ -143,6 +199,8 @@ class AIService {
       throw AIServiceException('Yapay zeka servisi şu an kullanılamıyor.');
     }
 
+    await checkAndIncrementDailyLimit();
+
     try {
       final Uint8List imageBytes = await image.readAsBytes();
       final mimeType = image.path.toLowerCase().endsWith('.png')
@@ -219,6 +277,9 @@ class AIService {
       }
       if (errString.contains('network') || errString.contains('socket') || errString.contains('connection')) {
         throw AIServiceException('İnternet bağlantınızı kontrol edin.');
+      }
+      if (errString.contains('agent platform') || errString.contains('aiplatform') || errString.contains('has not been used')) {
+        throw AIServiceException('Yapay zeka servisi etkinleştirilmemiş (Google Cloud konsolundan Vertex AI / Agent Platform API açılmalıdır).');
       }
       throw AIServiceException('Servis şu an yanıt vermiyor, sonra tekrar deneyin.');
     } catch (e, st) {

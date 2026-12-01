@@ -2,6 +2,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:vardiya_takip/models.dart';
+import 'package:vardiya_takip/services/shift_service.dart';
 
 void main() {
   test('ShiftCalculator - 12/24 sistemi doğru hesaplıyor', () {
@@ -136,5 +137,45 @@ void main() {
     expect(calc.getShiftDuration(DateTime(2024, 1, 26)), 0.0);
     expect(calc.getShiftType(DateTime(2024, 2, 1)), contains('Boş'));
     expect(calc.getShiftDuration(DateTime(2024, 2, 1)), 0.0);
+  });
+
+  test('ShiftService - hesaplaBildirimZamani belirtilen saat kadar önceye ayarlar', () {
+    final baslangic = DateTime(2024, 1, 1, 8, 0); // 08:00
+    // 2 saat önce -> 06:00
+    expect(
+      ShiftService.hesaplaBildirimZamani(baslangic, 2),
+      DateTime(2024, 1, 1, 6, 0),
+    );
+    // 1 saat önce -> 07:00
+    expect(
+      ShiftService.hesaplaBildirimZamani(baslangic, 1),
+      DateTime(2024, 1, 1, 7, 0),
+    );
+    // 3 saat önce -> 05:00
+    expect(
+      ShiftService.hesaplaBildirimZamani(baslangic, 3),
+      DateTime(2024, 1, 1, 5, 0),
+    );
+    // Gece 00:00 başlangıç için 2 saat önce -> bir önceki gün 22:00
+    final geceBaslangic = DateTime(2024, 1, 2, 0, 0);
+    expect(
+      ShiftService.hesaplaBildirimZamani(geceBaslangic, 2),
+      DateTime(2024, 1, 1, 22, 0),
+    );
+  });
+
+  test('ShiftService - bildirimMetniOlustur dinamik süreli metin üretir', () {
+    expect(
+      ShiftService.bildirimMetniOlustur('Gündüz\n(08:00-16:00)', 2),
+      'Gündüz (08:00-16:00) vardiyanız 2 saat sonra başlıyor!',
+    );
+    expect(
+      ShiftService.bildirimMetniOlustur('Gece', 1),
+      'Gece vardiyanız 1 saat sonra başlıyor!',
+    );
+    expect(
+      ShiftService.bildirimMetniOlustur('Nöbet', 3),
+      'Nöbet vardiyanız 3 saat sonra başlıyor!',
+    );
   });
 }

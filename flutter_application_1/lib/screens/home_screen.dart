@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'package:intl/intl.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import '../theme.dart';
 import '../services/shift_service.dart';
 import '../services/ai_service.dart';
 import '../services/shift_extraction_helper.dart';
+import '../services/analytics_service.dart';
 import '../constants.dart';
+import 'onboarding_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final VoidCallback onRefresh;
@@ -53,6 +54,7 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       try {
         await FirebaseAuth.instance.currentUser?.linkWithCredential(credential);
+        await AnalyticsService.logHesapBaglandi();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Hesabınız başarıyla bağlandı!'), backgroundColor: Colors.green),
@@ -61,14 +63,13 @@ class _HomeScreenState extends State<HomeScreen> {
       } on FirebaseAuthException catch (e) {
         if (e.code == 'credential-already-in-use') {
           await FirebaseAuth.instance.signInWithCredential(credential);
+          await AnalyticsService.logHesapBaglandi();
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(content: Text('Mevcut hesabınıza geçiş yapıldı!'), backgroundColor: Colors.blueAccent),
             );
           }
-        } else {
-          rethrow;
-        }
+        } else { rethrow; }
       }
       setState(() {});
     } catch (e) {
@@ -247,6 +248,64 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
           const SizedBox(height: 25),
 
+          // --- VARDİYA AYARLANMADI UYARISI ---
+          if (!_s.hasConfiguredShift) ...[
+            Container(
+              margin: const EdgeInsets.only(bottom: 20),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.orange.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.orange.withValues(alpha: 0.35)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(Icons.warning_amber_rounded, color: Colors.orangeAccent, size: 22),
+                      SizedBox(width: 8),
+                      Text(
+                        'Vardiya Sistemi Ayarlanmadı',
+                        style: TextStyle(fontWeight: FontWeight.bold, color: Colors.orangeAccent, fontSize: 15),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Doğru çalışma takviminizi ve bildirimlerinizi görebilmek için sisteminizi belirleyin.',
+                    style: TextStyle(color: Colors.white70, fontSize: 12),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 42,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.orangeAccent,
+                        foregroundColor: Colors.black,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        elevation: 0,
+                      ),
+                      onPressed: () async {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const OnboardingScreen()),
+                        );
+                        if (mounted) {
+                          setState(() {});
+                          widget.onRefresh();
+                        }
+                      },
+                      icon: const Icon(Icons.settings, size: 16),
+                      label: const Text('Şimdi Ayarla', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+
           // --- FOTOĞRAF TARA KARTI ---
           if (AIService.isAvailable) ...[
             GestureDetector(
@@ -293,7 +352,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
           // --- BUGÜN ---
           const Text('Bugün', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.white)),
-          Text(DateFormat('dd MMMM yyyy • EEEE', 'tr_TR').format(now), style: TextStyle(color: AppTheme.textGray, fontSize: 12)),
+          Text(formatTarihTr(now), style: TextStyle(color: AppTheme.textGray, fontSize: 12)),
           const SizedBox(height: 10),
           _buildShiftCard(now, todayShift, true),
 
@@ -301,7 +360,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
           // --- YARIN ---
           const Text('Yarın', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.white)),
-          Text(DateFormat('dd MMMM yyyy • EEEE', 'tr_TR').format(tomorrow), style: TextStyle(color: AppTheme.textGray, fontSize: 12)),
+          Text(formatTarihTr(tomorrow), style: TextStyle(color: AppTheme.textGray, fontSize: 12)),
           const SizedBox(height: 10),
           _buildShiftCard(tomorrow, tomorrowShift, false),
 

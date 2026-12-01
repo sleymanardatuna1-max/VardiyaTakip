@@ -13,6 +13,7 @@ import '../models.dart';
 import '../services/shift_service.dart';
 import '../services/ai_service.dart';
 import '../services/shift_extraction_helper.dart';
+import '../services/analytics_service.dart';
 import '../constants.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -26,6 +27,7 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObserver {
   bool _scanning = false;
   bool _bildirimlerAcik = true;
+  int _bildirimOncesiSaat = 2;
   ShiftService get _s => ShiftService();
 
   @override
@@ -33,6 +35,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _bildirimDurumunuKontrolEt();
+    _bildirimAyarlariniYukle();
   }
 
   @override
@@ -45,12 +48,73 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _bildirimDurumunuKontrolEt();
+      _bildirimAyarlariniYukle();
     }
   }
 
   Future<void> _bildirimDurumunuKontrolEt() async {
     final acik = await _s.bildirimIzniVarMi();
     if (mounted) setState(() => _bildirimlerAcik = acik);
+  }
+
+  Future<void> _bildirimAyarlariniYukle() async {
+    final saat = await _s.getBildirimOncesiSaat();
+    if (mounted) setState(() => _bildirimOncesiSaat = saat);
+  }
+
+  Widget _buildBildirimSecenek(BuildContext ctx, String baslik, int deger) {
+    final bool secili = _bildirimOncesiSaat == deger;
+    return InkWell(
+      onTap: () => Navigator.pop(ctx, deger),
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Icon(
+              secili ? Icons.radio_button_checked : Icons.radio_button_off,
+              color: secili ? AppTheme.primaryColor : Colors.white54,
+              size: 22,
+            ),
+            const SizedBox(width: 14),
+            Text(baslik, style: const TextStyle(color: Colors.white, fontSize: 15)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _bildirimSuresiniSec() async {
+    final secilen = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.cardColor,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Vardiya Hatırlatıcısı', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildBildirimSecenek(ctx, '1 saat önce', 1),
+            _buildBildirimSecenek(ctx, '2 saat önce (Varsayılan)', 2),
+            _buildBildirimSecenek(ctx, '3 saat önce', 3),
+            _buildBildirimSecenek(ctx, 'Kapalı', 0),
+          ],
+        ),
+      ),
+    );
+
+    if (secilen != null && secilen != _bildirimOncesiSaat) {
+      setState(() => _bildirimOncesiSaat = secilen);
+      await _s.setBildirimOncesiSaat(secilen);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(secilen == 0 ? 'Vardiya bildirimleri kapatıldı.' : 'Bildirimler vardiyadan $secilen saat önce gelecek.'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    }
   }
 
   // --- FOTOĞRAFTAN VARDİYA ÇIKAR ---
@@ -444,6 +508,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     ));
 
     await Printing.sharePdf(bytes: await pdf.save(), filename: 'Vardiya_${_s.ayIsmiGetir(ay)}_$yil.pdf');
+    await AnalyticsService.logPdfPaylasildi();
   }
 
   // --- GOOGLE HESABI BAĞLA ---
@@ -468,10 +533,12 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
       final credential = GoogleAuthProvider.credential(accessToken: googleAuth.accessToken, idToken: googleAuth.idToken);
       try {
         await FirebaseAuth.instance.currentUser?.linkWithCredential(credential);
+        await AnalyticsService.logHesapBaglandi();
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Hesabınız başarıyla bağlandı!'), backgroundColor: Colors.green));
       } on FirebaseAuthException catch (e) {
         if (e.code == 'credential-already-in-use') {
           await FirebaseAuth.instance.signInWithCredential(credential);
+          await AnalyticsService.logHesapBaglandi();
           if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Mevcut hesabınıza geçiş yapıldı!'), backgroundColor: Colors.blueAccent));
         } else { rethrow; }
       }
@@ -745,6 +812,15 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
 
           // Vardiya Sistemi Ayarla
           _buildSettingsTile(Icons.tune_rounded, 'Vardiya Sistemini Seç', 'Döngünüzü düzenleyin', const Color(0xFF42A5F5), _ayarlariAc),
+
+          // Vardiya Hatırlatıcısı
+          _buildSettingsTile(
+            Icons.notifications_active_rounded,
+            'Vardiya Hatırlatıcısı',
+            _bildirimOncesiSaat == 0 ? 'Kapalı' : '$_bildirimOncesiSaat saat önce',
+            const Color(0xFFFFB74D),
+            _bildirimSuresiniSec,
+          ),
 
           // PDF Paylaş
           _buildSettingsTile(Icons.picture_as_pdf_rounded, 'Aylık Takvimi Paylaş', 'PDF olarak oluştur ve paylaş', const Color(0xFFFF8A65), _aylikTakvimiPdfYapVePaylas),

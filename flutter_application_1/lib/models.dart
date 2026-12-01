@@ -2,6 +2,7 @@ enum VardiyaSistemi {
   sistem12_24, // 1 Gündüz, 1 Gece, 1 Tatil
   sistem12_36, // 1 Gündüz, 1 Gece, 2 Tatil
   sistem24_48, // 24 Saat Nöbet, 2 Tatil
+  // ignore: constant_identifier_names
   ikiGunduz_ikiGece_ikiTatil, // 2 Gündüz, 2 Gece, 2 Tatil
   ozelDuzen // ÖZEL SİSTEM (Saat destekli)
 }

@@ -2,6 +2,34 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:intl/intl.dart';
+
+/// Güvenli Türkçe tarih formatlayıcı.
+/// intl paketinin yerel veri tabloları yüklenmemiş olsa dahi asla LocaleDataException
+/// fırlatmaz; hata durumunda temiz bir Türkçe metin döndürür.
+String formatTarihTr(DateTime date, [String pattern = 'dd MMMM yyyy • EEEE']) {
+  try {
+    return DateFormat(pattern, 'tr_TR').format(date);
+  } catch (_) {
+    try {
+      return DateFormat(pattern, 'tr').format(date);
+    } catch (_) {
+      const aylar = [
+        '', 'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
+        'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'
+      ];
+      const gunler = [
+        '', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'
+      ];
+      final gunAdi = (date.weekday >= 1 && date.weekday <= 7) ? gunler[date.weekday] : '';
+      final ayAdi = (date.month >= 1 && date.month <= 12) ? aylar[date.month] : '';
+      if (pattern == 'MMMM yyyy') {
+        return '$ayAdi ${date.year}';
+      }
+      return '${date.day.toString().padLeft(2, '0')} $ayAdi ${date.year} • $gunAdi';
+    }
+  }
+}
 
 const String kGoogleServerClientId =
     '1027627935829-vajhmctdd2noeteftldcr7qcmvaq4h0q.apps.googleusercontent.com';

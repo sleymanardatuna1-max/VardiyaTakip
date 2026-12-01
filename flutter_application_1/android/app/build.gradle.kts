@@ -9,6 +9,7 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
     // Firebase Google Services Eklentisi
     id("com.google.gms.google-services")
+    id("com.google.firebase.crashlytics")
 }
 
 val keystoreProperties = Properties()

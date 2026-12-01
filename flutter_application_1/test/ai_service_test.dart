@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vardiya_takip/services/ai_service.dart';
 
 void main() {
@@ -170,6 +171,82 @@ void main() {
           contains('geçersiz vardiya türü'),
         )),
       );
+    });
+  });
+
+  group('AIService Günlük Tarama Limiti Testleri', () {
+    test('İlk taramada sayaç 1 olur ve limit aşılmaz', () {
+      final res = AIService.kontrolEtVeSayaciHesapla(
+        kayitliTarih: null,
+        bugunTarih: '2026-05-24',
+        suankiSayi: 0,
+        limit: 10,
+      );
+      expect(res.yeniSayi, 1);
+      expect(res.limitAsildi, false);
+    });
+
+    test('Limit altındaki taramalarda sayaç artar ve limit aşılmaz', () {
+      final res = AIService.kontrolEtVeSayaciHesapla(
+        kayitliTarih: '2026-05-24',
+        bugunTarih: '2026-05-24',
+        suankiSayi: 5,
+        limit: 10,
+      );
+      expect(res.yeniSayi, 6);
+      expect(res.limitAsildi, false);
+    });
+
+    test('Limit dolduğunda limitAsildi true döner ve sayaç artmaz', () {
+      final res = AIService.kontrolEtVeSayaciHesapla(
+        kayitliTarih: '2026-05-24',
+        bugunTarih: '2026-05-24',
+        suankiSayi: 10,
+        limit: 10,
+      );
+      expect(res.yeniSayi, 10);
+      expect(res.limitAsildi, true);
+    });
+
+    test('Farklı güne geçildiğinde sayaç sıfırlanıp 1 olur', () {
+      final res = AIService.kontrolEtVeSayaciHesapla(
+        kayitliTarih: '2026-05-23',
+        bugunTarih: '2026-05-24',
+        suankiSayi: 10,
+        limit: 10,
+      );
+      expect(res.yeniSayi, 1);
+      expect(res.limitAsildi, false);
+    });
+
+    test('SharedPreferences ile limit dolunca checkAndIncrementDailyLimit AIServiceException fırlatır', () async {
+      SharedPreferences.setMockInitialValues({
+        'ai_tarama_tarihi': AIService.bugunTarihKey(),
+        'ai_tarama_sayisi': 10,
+      });
+      AIService.setDailyLimitForTesting(10);
+
+      expect(
+        () => AIService.checkAndIncrementDailyLimit(),
+        throwsA(isA<AIServiceException>().having(
+          (e) => e.message,
+          'message',
+          contains('Bugünlük tarama hakkın doldu'),
+        )),
+      );
+    });
+
+    test('SharedPreferences ile limit aşılmadığında sayaç 1 artar', () async {
+      final bugun = AIService.bugunTarihKey();
+      SharedPreferences.setMockInitialValues({
+        'ai_tarama_tarihi': bugun,
+        'ai_tarama_sayisi': 3,
+      });
+      AIService.setDailyLimitForTesting(10);
+
+      await AIService.checkAndIncrementDailyLimit();
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getInt('ai_tarama_sayisi'), 4);
     });
   });
 }

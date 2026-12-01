@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:intl/intl.dart';
-import 'package:intl/date_symbol_data_local.dart';
 import '../theme.dart';
 import '../services/shift_service.dart';
+import '../constants.dart';
 
 class StatsScreen extends StatefulWidget {
   const StatsScreen({super.key});
@@ -14,12 +13,6 @@ class StatsScreen extends StatefulWidget {
 
 class _StatsScreenState extends State<StatsScreen> {
   DateTime _currentMonth = DateTime.now();
-
-  @override
-  void initState() {
-    super.initState();
-    initializeDateFormatting('tr_TR');
-  }
 
   ShiftService get _s => ShiftService();
 
@@ -96,7 +89,7 @@ class _StatsScreenState extends State<StatsScreen> {
                 IconButton(icon: const Icon(Icons.chevron_left, color: Colors.white), onPressed: () {
                   setState(() => _currentMonth = DateTime(_currentMonth.year, _currentMonth.month - 1, 1));
                 }),
-                Text(DateFormat('MMMM yyyy', 'tr_TR').format(_currentMonth),
+                Text(formatTarihTr(_currentMonth, 'MMMM yyyy'),
                     style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 IconButton(icon: const Icon(Icons.chevron_right, color: Colors.white), onPressed: () {
                   setState(() => _currentMonth = DateTime(_currentMonth.year, _currentMonth.month + 1, 1));
