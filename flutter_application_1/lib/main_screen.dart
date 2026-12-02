@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:vardiya_takip/screens/home_screen.dart';
 import 'package:vardiya_takip/screens/calendar_screen.dart';
 import 'package:vardiya_takip/screens/stats_screen.dart';
+import 'package:vardiya_takip/screens/salary_screen.dart';
 import 'package:vardiya_takip/screens/settings_screen.dart';
 import 'package:vardiya_takip/services/shift_service.dart';
 import 'package:vardiya_takip/theme.dart';
@@ -62,7 +63,10 @@ class MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     final List<Widget> screens = [
       HomeScreen(onRefresh: refreshAll),
       CalendarScreen(onRefresh: refreshAll),
-      const StatsScreen(),
+      // ignore: prefer_const_constructors
+      StatsScreen(),
+      // ignore: prefer_const_constructors
+      MaasScreen(),
       SettingsScreen(onRefresh: refreshAll),
     ];
 
@@ -85,6 +89,7 @@ class MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             BottomNavigationBarItem(icon: Icon(Icons.home_rounded), label: 'Ana Sayfa'),
             BottomNavigationBarItem(icon: Icon(Icons.calendar_month_rounded), label: 'Takvim'),
             BottomNavigationBarItem(icon: Icon(Icons.bar_chart_rounded), label: 'İstatistik'),
+            BottomNavigationBarItem(icon: Icon(Icons.payments_rounded), label: 'Maaş'),
             BottomNavigationBarItem(icon: Icon(Icons.settings_rounded), label: 'Ayarlar'),
           ],
         ),

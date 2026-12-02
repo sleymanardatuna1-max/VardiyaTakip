@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -548,11 +547,6 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     }
   }
 
-  // --- MAAŞ HESAPLAMA SAYFASI ---
-  void _maasHesaplaAc() {
-    Navigator.push(context, MaterialPageRoute(builder: (context) => MaasHesaplaSayfasi(mesaiKayitlari: _s.mesaiKayitlari)));
-  }
-
   // --- GİZLİLİK POLİTİKASI SAYFASI ---
   Future<void> _gizlilikPolitikasiniAc() async {
     const urlString = 'https://sleymanardatuna1-max.github.io/VardiyaTakip/privacy.html';
@@ -825,9 +819,6 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
           // PDF Paylaş
           _buildSettingsTile(Icons.picture_as_pdf_rounded, 'Aylık Takvimi Paylaş', 'PDF olarak oluştur ve paylaş', const Color(0xFFFF8A65), _aylikTakvimiPdfYapVePaylas),
 
-          // Maaş Hesaplama
-          _buildSettingsTile(Icons.calculate_rounded, 'Maaş ve Mesai Hesabı', 'Ekstra ücretlerinizi hesaplayın', const Color(0xFFAB47BC), _maasHesaplaAc),
-
           // Gizlilik Politikası
           _buildSettingsTile(Icons.privacy_tip_outlined, 'Gizlilik Politikası', 'Veri güvenliği ve gizlilik şartları', const Color(0xFF26A69A), _gizlilikPolitikasiniAc),
 
@@ -934,134 +925,6 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-// --- MAAŞ HESAPLAMA SAYFASI (Orijinal) ---
-class MaasHesaplaSayfasi extends StatefulWidget {
-  final Map<String, double> mesaiKayitlari;
-  const MaasHesaplaSayfasi({super.key, required this.mesaiKayitlari});
-
-  @override
-  State<MaasHesaplaSayfasi> createState() => _MaasHesaplaSayfasiState();
-}
-
-class _MaasHesaplaSayfasiState extends State<MaasHesaplaSayfasi> {
-  double _saatlikUcret = 250.0;
-  double _mesaiCarpan = 1.5;
-  late TextEditingController _ucretController;
-  late TextEditingController _carpanController;
-
-  @override
-  void initState() {
-    super.initState();
-    _ucretController = TextEditingController(text: _saatlikUcret.toString());
-    _carpanController = TextEditingController(text: _mesaiCarpan.toString());
-    _ayarlariYukle();
-  }
-
-  @override
-  void dispose() {
-    _ucretController.dispose();
-    _carpanController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _ayarlariYukle() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (!mounted) return;
-    setState(() {
-      _saatlikUcret = prefs.getDouble('saatlik_ucret') ?? 250.0;
-      _mesaiCarpan = prefs.getDouble('mesai_carpan') ?? 1.5;
-      _ucretController.text = _saatlikUcret.toString();
-      _carpanController.text = _mesaiCarpan.toString();
-    });
-  }
-
-  Future<void> _ayarlariKaydet() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setDouble('saatlik_ucret', _saatlikUcret);
-    await prefs.setDouble('mesai_carpan', _mesaiCarpan);
-  }
-
-  double _toplamHesapla() {
-    double toplamSaat = 0;
-    final now = DateTime.now();
-
-    widget.mesaiKayitlari.forEach((key, saat) {
-      final parts = key.split('-');
-      if (parts.length >= 2) {
-        final year = int.tryParse(parts[0]);
-        final month = int.tryParse(parts[1]);
-        if (year == now.year && month == now.month) {
-          toplamSaat += saat;
-        }
-      }
-    });
-
-    return toplamSaat * _saatlikUcret * _mesaiCarpan;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    double toplamKazanc = _toplamHesapla();
-
-    return Scaffold(
-      backgroundColor: AppTheme.bgColor,
-      appBar: AppBar(title: const Text("Ekstra Ücret Hesabı")),
-      body: Padding(
-        padding: const EdgeInsets.all(20.0),
-        child: Column(
-          children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(30),
-              decoration: BoxDecoration(
-                color: AppTheme.primaryColor.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppTheme.primaryColor, width: 2),
-              ),
-              child: Column(
-                children: [
-                  Text("BU AYKİ TOPLAM EK KAZANÇ", style: TextStyle(color: AppTheme.textGray, fontSize: 14)),
-                  const SizedBox(height: 10),
-                  Text("${toplamKazanc.toStringAsFixed(2)} ₺",
-                      style: const TextStyle(color: AppTheme.primaryColor, fontSize: 36, fontWeight: FontWeight.bold)),
-                ],
-              ),
-            ),
-            const SizedBox(height: 30),
-            _ayarSatiri("Saatlik Ücret (Net)", _ucretController, "₺", (double val) {
-              setState(() => _saatlikUcret = val);
-              _ayarlariKaydet();
-            }),
-            _ayarSatiri("Mesai Katsayısı (1.5, 2.0 vb.)", _carpanController, "x", (double val) {
-              setState(() => _mesaiCarpan = val);
-              _ayarlariKaydet();
-            }),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _ayarSatiri(String baslik, TextEditingController controller, String suffix, void Function(double) onChanged) {
-    return ListTile(
-      title: Text(baslik, style: const TextStyle(color: Colors.white)),
-      trailing: SizedBox(
-        width: 80,
-        child: TextField(
-          controller: controller,
-          style: const TextStyle(color: Colors.white),
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: InputDecoration(suffixText: suffix, suffixStyle: const TextStyle(color: Colors.white54)),
-          onChanged: (String s) {
-            double val = double.tryParse(s.replaceAll(',', '.')) ?? 0.0;
-            onChanged(val);
-          },
-        ),
       ),
     );
   }
