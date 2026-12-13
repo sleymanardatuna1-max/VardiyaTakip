@@ -577,31 +577,32 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     final user = FirebaseAuth.instance.currentUser;
     final bool isAnonymous = user == null || user.isAnonymous;
 
-    if (isAnonymous) {
-      final bool? onay = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          backgroundColor: AppTheme.cardColor,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text('Çıkış Yap', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-          content: const Text(
-            'Misafir verileriniz kalıcı olarak silinecek. Çıkış yapmak istediğinize emin misiniz?',
-            style: TextStyle(color: Colors.white70),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('İptal', style: TextStyle(color: Colors.white70)),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Çıkış Yap', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
-            ),
-          ],
+    // Veriler yalnızca cihazda tutulduğu için (bulut yedeği yok) çıkışta her kullanıcıya onay sorulur.
+    final bool? onay = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.cardColor,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Çıkış Yap', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+        content: Text(
+          isAnonymous
+              ? 'Misafir verileriniz kalıcı olarak silinecek. Çıkış yapmak istediğinize emin misiniz?'
+              : 'Vardiya ayarlarınız ve mesai kayıtlarınız yalnızca bu cihazda saklanıyor. Çıkış yaptığınızda bu veriler kalıcı olarak silinecek. Emin misiniz?',
+          style: const TextStyle(color: Colors.white70),
         ),
-      );
-      if (onay != true) return;
-    }
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('İptal', style: TextStyle(color: Colors.white70)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Çıkış Yap', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+    if (onay != true) return;
 
     await _s.clearUserData();
     try {

@@ -94,8 +94,9 @@ class VardiyaWidgetProvider : AppWidgetProvider() {
 
             val prefs = context.getSharedPreferences("VardiyaWidgetData", Context.MODE_PRIVATE)
             
-            val vardiyaText = prefs.getString("${bugunStr}_vardiya", "Hesaplanıyor...") ?: "Hesaplanıyor..."
-            val vardiyaTuru = prefs.getString("${bugunStr}_tur", "tatil") ?: "tatil"
+            // Kayıt yoksa (çıkış yapıldı / vardiya ayarlanmadı) "Tatil" yerine "Veri Yok" göster
+            val vardiyaText = prefs.getString("${bugunStr}_vardiya", null) ?: "Uygulamayı açın"
+            val vardiyaTuru = prefs.getString("${bugunStr}_tur", null) ?: "bos"
 
             val views = RemoteViews(context.packageName, R.layout.widget_layout)
 

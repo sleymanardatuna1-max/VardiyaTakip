@@ -87,7 +87,17 @@ void main() async {
   tz.setLocalLocation(tz.getLocation('Europe/Istanbul')); 
 
   const initializationSettingsAndroid = AndroidInitializationSettings('@mipmap/launcher_icon');
-  const initializationSettings = InitializationSettings(android: initializationSettingsAndroid);
+  // iOS ayarı zorunlu: verilmezse eklenti iOS'ta açılışta hata fırlatır.
+  // İzin burada değil, kullanıcı vardiyasını kaydettiğinde (bildirimIzniniIste) istenir.
+  const initializationSettingsDarwin = DarwinInitializationSettings(
+    requestAlertPermission: false,
+    requestBadgePermission: false,
+    requestSoundPermission: false,
+  );
+  const initializationSettings = InitializationSettings(
+    android: initializationSettingsAndroid,
+    iOS: initializationSettingsDarwin,
+  );
   await flutterLocalNotificationsPlugin.initialize(initializationSettings);
 
   await ShiftService().loadSettings();

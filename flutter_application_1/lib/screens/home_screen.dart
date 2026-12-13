@@ -166,7 +166,7 @@ class _HomeScreenState extends State<HomeScreen> {
     for (int i = 1; i <= 7; i++) {
       DateTime gun = now.add(Duration(days: i));
       String v = _s.calculator?.getShiftType(gun) ?? '';
-      if (!v.contains('Tatil')) {
+      if (v.isNotEmpty && !v.contains('Tatil') && !v.contains('İstirahat') && !v.contains('Boş')) {
         sonrakiVardiyaBilgi = '${_s.gunIsmiGetir(gun.weekday)} ${gun.day} ${_s.ayIsmiGetir(gun.month)}';
         break;
       }

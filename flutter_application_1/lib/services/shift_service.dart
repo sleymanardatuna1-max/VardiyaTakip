@@ -256,6 +256,7 @@ class ShiftService {
                   importance: Importance.max,
                   priority: Priority.high,
                 ),
+                iOS: DarwinNotificationDetails(),
               ),
               androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
               uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
@@ -283,12 +284,16 @@ class ShiftService {
     }
   }
 
-  /// Bildirim izni talep eder (Android 13+).
+  /// Bildirim izni talep eder (Android 13+ ve iOS).
   Future<bool> bildirimIzniniIste() async {
     try {
       final androidPlugin = flutterLocalNotificationsPlugin
           .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-      final bool? granted = await androidPlugin?.requestNotificationsPermission();
+      final iosPlugin = flutterLocalNotificationsPlugin
+          .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
+      final bool? granted = androidPlugin != null
+          ? await androidPlugin.requestNotificationsPermission()
+          : await iosPlugin?.requestPermissions(alert: true, badge: true, sound: true);
       final bool izinVerildi = granted ?? false;
       await AnalyticsService.logBildirimIzni(izinVerildi);
       return izinVerildi;
