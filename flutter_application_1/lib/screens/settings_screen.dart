@@ -453,6 +453,12 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
       } else if (kisaVardiya.contains("Nöbet")) {
         arkaplan = PdfColor.fromHex('#EDE7F6');
         yaziRengi = PdfColor.fromHex('#4A148C');
+      } else if (kisaVardiya.contains("Yıllık İzin")) {
+        arkaplan = PdfColor.fromHex('#B2EBF2');
+        yaziRengi = PdfColor.fromHex('#006064');
+      } else if (kisaVardiya.contains("Raporlu")) {
+        arkaplan = PdfColor.fromHex('#FFCDD2');
+        yaziRengi = PdfColor.fromHex('#B71C1C');
       } else if (kisaVardiya.contains("Tatil") || kisaVardiya.contains("İstirahat")) {
         arkaplan = PdfColor.fromHex('#C8E6C9');
         yaziRengi = PdfColor.fromHex('#1B5E20');

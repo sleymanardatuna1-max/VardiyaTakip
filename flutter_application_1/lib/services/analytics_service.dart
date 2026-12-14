@@ -73,6 +73,15 @@ class AnalyticsService {
     }
   }
 
+  /// Kullanıcı tek bir günün vardiyasını elle değiştirdiğinde çağrılır
+  static Future<void> logGunDuzenlendi(String tur) async {
+    try {
+      await _analytics.logEvent(name: 'gun_duzenlendi', parameters: {'tur': tur});
+    } catch (e) {
+      debugPrint('Analytics logGunDuzenlendi hatası: $e');
+    }
+  }
+
   /// Kullanıcı aylık PDF takvimini paylaştığında çağrılır
   static Future<void> logPdfPaylasildi() async {
     try {

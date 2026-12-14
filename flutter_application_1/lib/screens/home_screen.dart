@@ -4,6 +4,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import '../theme.dart';
 import '../services/shift_service.dart';
+import 'day_edit_sheet.dart';
 import '../services/ai_service.dart';
 import '../services/shift_extraction_helper.dart';
 import '../services/analytics_service.dart';
@@ -97,59 +98,11 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _mesaiGirisPaneliAc(DateTime tarih) {
-    String tarihKey = "${tarih.year}-${tarih.month}-${tarih.day}";
-    double mevcutMesai = _s.mesaiKayitlari[tarihKey] ?? 0.0;
-    final TextEditingController controller = TextEditingController(text: mevcutMesai > 0 ? mevcutMesai.toString() : "");
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppTheme.cardColor,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(25))),
-      builder: (context) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom, left: 20, right: 20, top: 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text("${tarih.day} ${_s.ayIsmiGetir(tarih.month)} Mesai Girişi",
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
-            const SizedBox(height: 15),
-            TextField(
-              controller: controller,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              style: const TextStyle(color: Colors.white),
-              decoration: InputDecoration(
-                labelText: "Kaç saat ekstra çalıştınız?",
-                labelStyle: TextStyle(color: AppTheme.textGray),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppTheme.textGray)),
-                suffixText: "Saat",
-                suffixStyle: TextStyle(color: AppTheme.textGray),
-              ),
-            ),
-            const SizedBox(height: 20),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.primaryColor,
-                foregroundColor: Colors.black,
-                minimumSize: const Size(double.infinity, 50),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              onPressed: () async {
-                double? yeniMesai = double.tryParse(controller.text.replaceAll(',', '.'));
-                await _s.saveMesai(tarihKey, yeniMesai);
-                if (mounted) setState(() {});
-                widget.onRefresh();
-                if (context.mounted) Navigator.pop(context);
-              },
-              child: const Text("KAYDET", style: TextStyle(fontWeight: FontWeight.bold)),
-            ),
-            const SizedBox(height: 20),
-          ],
-        ),
-      ),
-    ).whenComplete(() => controller.dispose());
+  void _gunuDuzenle(DateTime tarih) {
+    gunDuzenlePaneliAc(context, tarih, onSaved: () {
+      if (mounted) setState(() {});
+      widget.onRefresh();
+    });
   }
 
   @override
@@ -422,7 +375,7 @@ class _HomeScreenState extends State<HomeScreen> {
     bool mesaiVar = _s.mesaiKayitlari.containsKey(tarihKey);
 
     return GestureDetector(
-      onTap: showMesaiButton ? () => _mesaiGirisPaneliAc(date) : null,
+      onTap: showMesaiButton ? () => _gunuDuzenle(date) : null,
       child: Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(color: AppTheme.cardColor, borderRadius: BorderRadius.circular(20)),
@@ -458,8 +411,8 @@ class _HomeScreenState extends State<HomeScreen> {
             if (showMesaiButton)
               IconButton(
                 icon: Icon(mesaiVar ? Icons.edit : Icons.add_circle_outline, color: AppTheme.primaryColor),
-                onPressed: () => _mesaiGirisPaneliAc(date),
-                tooltip: 'Mesai Ekle',
+                onPressed: () => _gunuDuzenle(date),
+                tooltip: 'Günü Düzenle',
               ),
             const Icon(Icons.arrow_forward_ios, color: Colors.white24, size: 14),
           ],
@@ -496,7 +449,7 @@ class _HomeScreenState extends State<HomeScreen> {
           bool isToday = date.day == now.day && date.month == now.month && date.year == now.year;
 
           return GestureDetector(
-            onTap: () => _mesaiGirisPaneliAc(date),
+            onTap: () => _gunuDuzenle(date),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 300),
               margin: const EdgeInsets.only(right: 10),

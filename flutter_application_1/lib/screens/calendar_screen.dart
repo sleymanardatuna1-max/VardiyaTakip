@@ -4,6 +4,7 @@ import 'package:table_calendar/table_calendar.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import '../theme.dart';
 import '../services/shift_service.dart';
+import 'day_edit_sheet.dart';
 import '../constants.dart';
 
 class CalendarScreen extends StatefulWidget {
@@ -51,59 +52,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
     }
   }
 
-  void _mesaiGirisPaneliAc(DateTime tarih) {
-    String tarihKey = "${tarih.year}-${tarih.month}-${tarih.day}";
-    double mevcutMesai = _s.mesaiKayitlari[tarihKey] ?? 0.0;
-    final TextEditingController controller = TextEditingController(text: mevcutMesai > 0 ? mevcutMesai.toString() : "");
+  String _mesaiKey(DateTime d) => "${d.year}-${d.month}-${d.day}";
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppTheme.cardColor,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(25))),
-      builder: (context) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom, left: 20, right: 20, top: 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text("${tarih.day} ${_s.ayIsmiGetir(tarih.month)} Mesai Girişi",
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.white)),
-            const SizedBox(height: 15),
-            TextField(
-              controller: controller,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              style: const TextStyle(color: Colors.white),
-              decoration: InputDecoration(
-                labelText: "Kaç saat ekstra çalıştınız?",
-                labelStyle: TextStyle(color: AppTheme.textGray),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppTheme.textGray)),
-                suffixText: "Saat",
-                suffixStyle: TextStyle(color: AppTheme.textGray),
-              ),
-            ),
-            const SizedBox(height: 20),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.primaryColor,
-                foregroundColor: Colors.black,
-                minimumSize: const Size(double.infinity, 50),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              onPressed: () async {
-                double? yeniMesai = double.tryParse(controller.text.replaceAll(',', '.'));
-                await _s.saveMesai(tarihKey, yeniMesai);
-                if (mounted) setState(() {});
-                widget.onRefresh();
-                if (context.mounted) Navigator.pop(context);
-              },
-              child: const Text("KAYDET", style: TextStyle(fontWeight: FontWeight.bold)),
-            ),
-            const SizedBox(height: 20),
-          ],
-        ),
-      ),
-    ).whenComplete(() => controller.dispose());
+  void _gunuDuzenle(DateTime tarih) {
+    gunDuzenlePaneliAc(context, tarih, onSaved: () {
+      if (mounted) setState(() {});
+      widget.onRefresh();
+    });
   }
 
   @override
@@ -149,13 +104,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
           // Legend
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 14,
+              runSpacing: 6,
               children: [
                 _legendItem('Gündüz', const Color(0xFFFFB74D)),
                 _legendItem('Akşam', const Color(0xFFFF8A65)),
                 _legendItem('Gece', const Color(0xFF42A5F5)),
                 _legendItem('Tatil', const Color(0xFF66BB6A)),
+                _legendItem('İzin', const Color(0xFF26C6DA)),
+                _legendItem('Rapor', const Color(0xFFEF5350)),
               ],
             ),
           ),
@@ -182,13 +141,27 @@ class _CalendarScreenState extends State<CalendarScreen> {
                             Text(secilenVardiya.split('\n')[0], style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
                             if (secilenVardiya.contains('\n'))
                               Text(secilenVardiya.split('\n')[1], style: TextStyle(fontSize: 14, color: AppTheme.textGray)),
+                            if (_s.calculator?.degisiklikVarMi(_selectedDay) ?? false)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(
+                                  'Elle değiştirildi • Plan: ${(_s.calculator?.getPlannedShiftType(_selectedDay) ?? '').split('\n')[0]}',
+                                  style: const TextStyle(fontSize: 12, color: Colors.amber),
+                                ),
+                              ),
+                            if (_s.mesaiKayitlari.containsKey(_mesaiKey(_selectedDay)))
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text('+${_s.mesaiKayitlari[_mesaiKey(_selectedDay)]} saat ek mesai',
+                                    style: const TextStyle(fontSize: 12, color: Colors.greenAccent)),
+                              ),
                           ],
                         ),
                       ),
                     ],
                   ),
                   const Spacer(),
-                  // Mesai Ekle Butonu
+                  // Günü düzenle (vardiya değişimi, izin, rapor, ek mesai)
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton.icon(
@@ -198,11 +171,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
-                      icon: const Icon(Icons.add),
-                      label: Text(_s.mesaiKayitlari.containsKey("${_selectedDay.year}-${_selectedDay.month}-${_selectedDay.day}")
-                          ? 'Mesai Düzenle (+${_s.mesaiKayitlari["${_selectedDay.year}-${_selectedDay.month}-${_selectedDay.day}"]} saat)'
-                          : 'Ek Mesai Saati Ekle'),
-                      onPressed: () => _mesaiGirisPaneliAc(_selectedDay),
+                      icon: const Icon(Icons.edit_calendar),
+                      label: const Text('Günü Düzenle (Değişim, İzin, Mesai)'),
+                      onPressed: () => _gunuDuzenle(_selectedDay),
                     ),
                   ),
                 ],
@@ -248,7 +219,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       _selectedDay = tarih;
                       _focusedDay = tarih;
                     });
-                    _mesaiGirisPaneliAc(tarih);
+                    _gunuDuzenle(tarih);
                   },
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 300),
@@ -274,6 +245,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         ),
                         if (mesaiVarMi)
                           Positioned(top: 5, right: 5, child: Icon(Icons.timer, size: 12, color: seciliMi ? Colors.black54 : Colors.greenAccent)),
+                        if (_s.calculator?.degisiklikVarMi(tarih) ?? false)
+                          Positioned(top: 5, left: 5, child: Icon(Icons.edit, size: 12, color: seciliMi ? Colors.black54 : Colors.amber)),
                       ],
                     ),
                   ),
@@ -326,7 +299,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             _focusedDay = focusedDay;
           });
           HapticFeedback.vibrate();
-          _mesaiGirisPaneliAc(selectedDay);
+          _gunuDuzenle(selectedDay);
         },
       ),
     );
@@ -361,6 +334,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
           ),
           if (mesaiVarMi)
             Positioned(top: 2, right: 2, child: Icon(Icons.timer, color: isSelected ? Colors.black54 : Colors.greenAccent, size: 10)),
+          if (_s.calculator?.degisiklikVarMi(day) ?? false)
+            Positioned(top: 2, left: 2, child: Icon(Icons.edit, color: isSelected ? Colors.black54 : Colors.amber, size: 10)),
         ],
       ),
     );
@@ -368,6 +343,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   Widget _legendItem(String label, Color color) {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(width: 5),
