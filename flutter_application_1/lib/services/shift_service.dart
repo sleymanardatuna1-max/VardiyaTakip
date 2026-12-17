@@ -270,25 +270,47 @@ class ShiftService {
     }
   }
 
-  /// Android 13+ ve sistem bildirim izninin aktif olup olmadığını sorgular.
+  /// Android 13+ ve iOS sistem bildirim izninin aktif olup olmadığını sorgular.
   Future<bool> bildirimIzniVarMi() async {
     try {
       final androidPlugin = flutterLocalNotificationsPlugin
           .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-      final bool? enabled = await androidPlugin?.areNotificationsEnabled();
-      return enabled ?? true;
+      if (androidPlugin != null) {
+        final bool? enabled = await androidPlugin.areNotificationsEnabled();
+        return enabled ?? true;
+      }
+      final iosPlugin = flutterLocalNotificationsPlugin
+          .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
+      if (iosPlugin != null) {
+        final permissions = await iosPlugin.checkPermissions();
+        return permissions?.isEnabled ?? true;
+      }
+      return true;
     } catch (e) {
       debugPrint('bildirimIzniVarMi hatası: $e');
       return true;
     }
   }
 
-  /// Bildirim izni talep eder (Android 13+).
+  /// Bildirim izni talep eder (Android 13+ ve iOS).
   Future<bool> bildirimIzniniIste() async {
     try {
+      bool? granted;
       final androidPlugin = flutterLocalNotificationsPlugin
           .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-      final bool? granted = await androidPlugin?.requestNotificationsPermission();
+      if (androidPlugin != null) {
+        granted = await androidPlugin.requestNotificationsPermission();
+      } else {
+        final iosPlugin = flutterLocalNotificationsPlugin
+            .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
+        if (iosPlugin != null) {
+          granted = await iosPlugin.requestPermissions(
+            alert: true,
+            badge: true,
+            sound: true,
+          );
+        }
+      }
       final bool izinVerildi = granted ?? false;
       await AnalyticsService.logBildirimIzni(izinVerildi);
       return izinVerildi;

@@ -87,7 +87,15 @@ void main() async {
   tz.setLocalLocation(tz.getLocation('Europe/Istanbul')); 
 
   const initializationSettingsAndroid = AndroidInitializationSettings('@mipmap/launcher_icon');
-  const initializationSettings = InitializationSettings(android: initializationSettingsAndroid);
+  const initializationSettingsDarwin = DarwinInitializationSettings(
+    requestAlertPermission: false,
+    requestBadgePermission: false,
+    requestSoundPermission: false,
+  );
+  const initializationSettings = InitializationSettings(
+    android: initializationSettingsAndroid,
+    iOS: initializationSettingsDarwin,
+  );
   await flutterLocalNotificationsPlugin.initialize(initializationSettings);
 
   await ShiftService().loadSettings();
