@@ -46,10 +46,11 @@ void main() async {
     await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(false);
   }
 
-  // App Check: Debug modunda debug provider, release modunda Play Integrity
+  // App Check: Debug modunda debug provider, release modunda Play Integrity / App Attest
   try {
     await FirebaseAppCheck.instance.activate(
       providerAndroid: kDebugMode ? AndroidDebugProvider() : AndroidPlayIntegrityProvider(),
+      providerApple: kDebugMode ? AppleDebugProvider() : AppleAppAttestWithDeviceCheckFallbackProvider(),
     );
   } catch (e) {
     debugPrint('App Check etkinleştirme hatası: $e');
