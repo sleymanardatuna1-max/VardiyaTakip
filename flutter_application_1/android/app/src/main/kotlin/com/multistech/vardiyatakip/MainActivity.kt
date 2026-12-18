@@ -17,9 +17,13 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
                 "updateWidgetData" -> {
-                    val data = call.arguments as Map<String, Map<String, String>>
+                    @Suppress("UNCHECKED_CAST")
+                    val data = (call.arguments as? Map<String, Map<String, String>>) ?: emptyMap()
                     val prefs = getSharedPreferences("VardiyaWidgetData", Context.MODE_PRIVATE)
-                    val editor = prefs.edit()
+                    // Önce eski kayıtları temizle: Dart tarafı her seferinde güncel aralığın tamamını gönderir.
+                    // Boş veri (çıkış / hesap silme) gelirse widget'ta eski vardiyalar kalmaz,
+                    // geçmiş günlere ait kayıtlar da birikmez.
+                    val editor = prefs.edit().clear()
 
                     for ((dateKey, info) in data) {
                         editor.putString("${dateKey}_vardiya", info["vardiya"])

@@ -94,8 +94,9 @@ class VardiyaWidgetProvider : AppWidgetProvider() {
 
             val prefs = context.getSharedPreferences("VardiyaWidgetData", Context.MODE_PRIVATE)
             
-            val vardiyaText = prefs.getString("${bugunStr}_vardiya", "Hesaplanıyor...") ?: "Hesaplanıyor..."
-            val vardiyaTuru = prefs.getString("${bugunStr}_tur", "tatil") ?: "tatil"
+            // Kayıt yoksa (çıkış yapıldı / vardiya ayarlanmadı) "Tatil" yerine "Veri Yok" göster
+            val vardiyaText = prefs.getString("${bugunStr}_vardiya", null) ?: "Uygulamayı açın"
+            val vardiyaTuru = prefs.getString("${bugunStr}_tur", null) ?: "bos"
 
             val views = RemoteViews(context.packageName, R.layout.widget_layout)
 
@@ -106,6 +107,8 @@ class VardiyaWidgetProvider : AppWidgetProvider() {
                 vardiyaTuru.contains("aksam") -> "🌇 Akşam"
                 vardiyaTuru.contains("gece") -> "🌙 Gece"
                 vardiyaTuru.contains("nobet") -> "🏥 Nöbet"
+                vardiyaTuru.contains("izin") -> "🏖️ İzin"
+                vardiyaTuru.contains("rapor") -> "🩺 Rapor"
                 else -> "🌿 Tatil"
             }
 
@@ -116,6 +119,8 @@ class VardiyaWidgetProvider : AppWidgetProvider() {
                 vardiyaTuru.contains("aksam") -> android.graphics.Color.parseColor("#FF8A65")
                 vardiyaTuru.contains("gece") -> android.graphics.Color.parseColor("#1A1A2E")
                 vardiyaTuru.contains("nobet") -> android.graphics.Color.parseColor("#5E35B1")
+                vardiyaTuru.contains("izin") -> android.graphics.Color.parseColor("#00838F")
+                vardiyaTuru.contains("rapor") -> android.graphics.Color.parseColor("#C62828")
                 else -> android.graphics.Color.parseColor("#2C3E50")
             }
 

@@ -13,6 +13,7 @@ import '../services/shift_service.dart';
 import '../services/ai_service.dart';
 import '../services/shift_extraction_helper.dart';
 import '../services/analytics_service.dart';
+import '../services/apple_auth.dart';
 import '../constants.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -453,6 +454,12 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
       } else if (kisaVardiya.contains("Nöbet")) {
         arkaplan = PdfColor.fromHex('#EDE7F6');
         yaziRengi = PdfColor.fromHex('#4A148C');
+      } else if (kisaVardiya.contains("Yıllık İzin")) {
+        arkaplan = PdfColor.fromHex('#B2EBF2');
+        yaziRengi = PdfColor.fromHex('#006064');
+      } else if (kisaVardiya.contains("Raporlu")) {
+        arkaplan = PdfColor.fromHex('#FFCDD2');
+        yaziRengi = PdfColor.fromHex('#B71C1C');
       } else if (kisaVardiya.contains("Tatil") || kisaVardiya.contains("İstirahat")) {
         arkaplan = PdfColor.fromHex('#C8E6C9');
         yaziRengi = PdfColor.fromHex('#1B5E20');
@@ -547,6 +554,39 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     }
   }
 
+  // --- APPLE HESABI BAĞLA (iOS) ---
+  Future<void> _appleHesabiniBagla() async {
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Önce internete bağlanıp misafir girişi yapmalısınız.'),
+            backgroundColor: Colors.orangeAccent,
+          ),
+        );
+      }
+      return;
+    }
+    try {
+      final baglandi = await appleHesabiniBagla(currentUser);
+      await AnalyticsService.logHesapBaglandi();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(baglandi ? 'Hesabınız başarıyla bağlandı!' : 'Mevcut hesabınıza geçiş yapıldı!'),
+            backgroundColor: baglandi ? Colors.green : Colors.blueAccent,
+          ),
+        );
+      }
+      setState(() {});
+    } catch (e) {
+      if (mounted && !appleIptalMi(e)) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(getAuthErrorMessage(e)), backgroundColor: Colors.redAccent));
+      }
+    }
+  }
+
   // --- GİZLİLİK POLİTİKASI SAYFASI ---
   Future<void> _gizlilikPolitikasiniAc() async {
     const urlString = 'https://sleymanardatuna1-max.github.io/VardiyaTakip/privacy.html';
@@ -577,31 +617,32 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     final user = FirebaseAuth.instance.currentUser;
     final bool isAnonymous = user == null || user.isAnonymous;
 
-    if (isAnonymous) {
-      final bool? onay = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          backgroundColor: AppTheme.cardColor,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Text('Çıkış Yap', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-          content: const Text(
-            'Misafir verileriniz kalıcı olarak silinecek. Çıkış yapmak istediğinize emin misiniz?',
-            style: TextStyle(color: Colors.white70),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('İptal', style: TextStyle(color: Colors.white70)),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Çıkış Yap', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
-            ),
-          ],
+    // Veriler yalnızca cihazda tutulduğu için (bulut yedeği yok) çıkışta her kullanıcıya onay sorulur.
+    final bool? onay = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.cardColor,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Çıkış Yap', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
+        content: Text(
+          isAnonymous
+              ? 'Misafir verileriniz kalıcı olarak silinecek. Çıkış yapmak istediğinize emin misiniz?'
+              : 'Vardiya ayarlarınız ve mesai kayıtlarınız yalnızca bu cihazda saklanıyor. Çıkış yaptığınızda bu veriler kalıcı olarak silinecek. Emin misiniz?',
+          style: const TextStyle(color: Colors.white70),
         ),
-      );
-      if (onay != true) return;
-    }
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('İptal', style: TextStyle(color: Colors.white70)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Çıkış Yap', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+    if (onay != true) return;
 
     await _s.clearUserData();
     try {
@@ -674,6 +715,16 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
 
     try {
       if (user.isAnonymous) {
+        await user.delete();
+      } else if (appleKullanicisiMi(user)) {
+        // Apple kuralı: Apple ile giriş jetonları silmeden önce iptal edilir.
+        // Yeniden doğrulama "requires-recent-login" şartını da karşılar.
+        try {
+          await appleJetonunuIptalEt(user);
+        } catch (e) {
+          if (appleIptalMi(e)) return;
+          rethrow;
+        }
         await user.delete();
       } else {
         try {
@@ -790,6 +841,8 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
           const SizedBox(height: 15),
 
           // Google Hesap Bağlama
+          if (isAnonymous && appleGirisiVar)
+            _buildSettingsTile(Icons.apple, 'Apple Hesabı Bağla', 'Profilinizi Apple ile bağlayın', Colors.white, _appleHesabiniBagla),
           if (isAnonymous)
             _buildSettingsTile(Icons.account_circle_outlined, 'Google Hesabı Bağla', 'Profilinizi bağlayın', Colors.greenAccent, _googleHesabiniBagla),
 

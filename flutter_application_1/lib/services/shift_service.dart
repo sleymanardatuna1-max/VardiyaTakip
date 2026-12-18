@@ -1,14 +1,24 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
+import 'package:url_launcher/url_launcher.dart';
 import '../models.dart';
 import 'analytics_service.dart';
 
 final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
 const _widgetChannel = MethodChannel('com.vardiya.widget/update');
+
+/// Ana ekran widget'ı şimdilik yalnızca Android'de var (iOS'ta yerel taraf yok).
+bool get _widgetDestekli => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+Future<void> _widgetGonder(Map<String, dynamic> veri) async {
+  if (!_widgetDestekli) return;
+  await _widgetChannel.invokeMethod('updateWidgetData', veri);
+}
 
 class ShiftService {
   static final ShiftService _instance = ShiftService._internal();
@@ -19,6 +29,7 @@ class ShiftService {
   Map<String, double> mesaiKayitlari = {};
   List<String> kayitliOzelDongu = [];
   bool kayitliDonguTekrarEtsin = true;
+  Map<String, String> gunlukDegisiklikler = {};
   bool _hasConfiguredShift = false;
   bool get hasConfiguredShift => _hasConfiguredShift;
 
@@ -61,6 +72,16 @@ class ShiftService {
       kayitliOzelDongu = List<String>.from(jsonDecode(ozelDonguString));
     }
 
+    final degisiklikString = prefs.getString('gunluk_degisiklikler');
+    if (degisiklikString != null) {
+      try {
+        gunlukDegisiklikler = Map<String, String>.from(jsonDecode(degisiklikString));
+      } catch (e) {
+        debugPrint('gunluk_degisiklikler okunamadı: $e');
+        gunlukDegisiklikler = {};
+      }
+    }
+
     VardiyaSistemi kayitliSistem = (kayitliSistemIndex >= 0 && kayitliSistemIndex < VardiyaSistemi.values.length)
         ? VardiyaSistemi.values[kayitliSistemIndex]
         : VardiyaSistemi.sistem12_24;
@@ -72,10 +93,11 @@ class ShiftService {
         kayitliSistem,
         ozelDongu: kayitliOzelDongu,
         donguTekrarEtsin: kayitliDonguTekrarEtsin,
+        gunlukDegisiklikler: gunlukDegisiklikler,
       );
     } else {
       _hasConfiguredShift = false;
-      calculator = ShiftCalculator(DateTime.now(), VardiyaSistemi.sistem12_24);
+      calculator = ShiftCalculator(DateTime.now(), VardiyaSistemi.sistem12_24, gunlukDegisiklikler: gunlukDegisiklikler);
     }
   }
 
@@ -94,7 +116,28 @@ class ShiftService {
       system,
       ozelDongu: kayitliOzelDongu,
       donguTekrarEtsin: donguTekrarEtsin,
+      gunlukDegisiklikler: gunlukDegisiklikler,
     );
+  }
+
+  /// Tek bir günün vardiyasını elle değiştirir. [deger] null ise gün plana döner.
+  /// Değer biçimi: "Tür" veya "Tür|HH:mm - HH:mm" (bkz. [GunTuru]).
+  Future<void> saveGunlukDegisiklik(DateTime tarih, String? deger) async {
+    final key = ShiftCalculator.gunKey(tarih);
+    if (deger == null || deger.isEmpty) {
+      gunlukDegisiklikler.remove(key);
+    } else {
+      gunlukDegisiklikler[key] = deger;
+      AnalyticsService.logGunDuzenlendi(deger.split('|')[0]);
+    }
+    calculator?.gunlukDegisiklikler = gunlukDegisiklikler;
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('gunluk_degisiklikler', jsonEncode(gunlukDegisiklikler));
+
+    // Widget ve hatırlatıcılar yeni vardiyaya göre yeniden kurulsun
+    await widgetGuncelle();
+    await gelecekBildirimleriKur();
   }
 
   Future<void> saveMesai(String tarihKey, double? saat) async {
@@ -118,16 +161,18 @@ class ShiftService {
     await prefs.remove('saatlik_ucret');
     await prefs.remove('mesai_carpan');
     await prefs.remove('onboarding_tamam');
+    await prefs.remove('gunluk_degisiklikler');
 
     _hasConfiguredShift = false;
     mesaiKayitlari.clear();
     kayitliOzelDongu.clear();
     kayitliDonguTekrarEtsin = true;
+    gunlukDegisiklikler = {};
     calculator = ShiftCalculator(DateTime.now(), VardiyaSistemi.sistem12_24);
 
     try {
       await flutterLocalNotificationsPlugin.cancelAll();
-      await _widgetChannel.invokeMethod('updateWidgetData', {});
+      await _widgetGonder({});
     } catch (e) {
       debugPrint('clearUserData widget/bildirim temizleme hatası: $e');
     }
@@ -141,18 +186,19 @@ class ShiftService {
     mesaiKayitlari.clear();
     kayitliOzelDongu.clear();
     kayitliDonguTekrarEtsin = true;
+    gunlukDegisiklikler = {};
     calculator = ShiftCalculator(DateTime.now(), VardiyaSistemi.sistem12_24);
 
     try {
       await flutterLocalNotificationsPlugin.cancelAll();
-      await _widgetChannel.invokeMethod('updateWidgetData', {});
+      await _widgetGonder({});
     } catch (e) {
       debugPrint('clearAllData widget/bildirim temizleme hatası: $e');
     }
   }
 
   Future<void> widgetGuncelle() async {
-    if (calculator == null) return;
+    if (calculator == null || !_widgetDestekli) return;
     try {
       Map<String, dynamic> gelecekVardiyalar = {};
       DateTime bugun = DateTime.now();
@@ -163,6 +209,10 @@ class ShiftService {
         String tur = 'tatil';
         if (vardiyaMetni.contains('Boş') || vardiyaMetni.contains('Veri Yok')) {
           tur = 'bos';
+        } else if (vardiyaMetni.contains('Yıllık İzin')) {
+          tur = 'izin';
+        } else if (vardiyaMetni.contains('Raporlu')) {
+          tur = 'rapor';
         } else if (vardiyaMetni.contains('Gündüz')) {
           tur = 'gunduz';
         } else if (vardiyaMetni.contains('Akşam')) {
@@ -177,7 +227,7 @@ class ShiftService {
           'tur': tur
         };
       }
-      await _widgetChannel.invokeMethod('updateWidgetData', gelecekVardiyalar);
+      await _widgetGonder(gelecekVardiyalar);
     } catch (e) {
       debugPrint('widgetGuncelle hatası: $e');
     }
@@ -256,6 +306,7 @@ class ShiftService {
                   importance: Importance.max,
                   priority: Priority.high,
                 ),
+                iOS: DarwinNotificationDetails(),
               ),
               androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
               uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
@@ -283,12 +334,16 @@ class ShiftService {
     }
   }
 
-  /// Bildirim izni talep eder (Android 13+).
+  /// Bildirim izni talep eder (Android 13+ ve iOS).
   Future<bool> bildirimIzniniIste() async {
     try {
       final androidPlugin = flutterLocalNotificationsPlugin
           .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-      final bool? granted = await androidPlugin?.requestNotificationsPermission();
+      final iosPlugin = flutterLocalNotificationsPlugin
+          .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
+      final bool? granted = androidPlugin != null
+          ? await androidPlugin.requestNotificationsPermission()
+          : await iosPlugin?.requestPermissions(alert: true, badge: true, sound: true);
       final bool izinVerildi = granted ?? false;
       await AnalyticsService.logBildirimIzni(izinVerildi);
       return izinVerildi;
@@ -301,6 +356,11 @@ class ShiftService {
   /// Kullanıcıyı sistem bildirim ayarlarına yönlendirir.
   Future<void> bildirimAyarlariniAc() async {
     try {
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+        // iOS: uygulamanın Ayarlar sayfası (bildirim izni oradan açılır)
+        await launchUrl(Uri.parse('app-settings:'));
+        return;
+      }
       await _widgetChannel.invokeMethod('openNotificationSettings');
     } catch (e) {
       debugPrint('bildirimAyarlariniAc hatası: $e');
@@ -328,6 +388,8 @@ class ShiftService {
   }
 
   IconData ikonGetir(String vardiya) {
+    if (vardiya.contains("Yıllık İzin")) return Icons.beach_access;
+    if (vardiya.contains("Raporlu")) return Icons.medical_services;
     if (vardiya.contains("Gündüz")) return Icons.wb_sunny;
     if (vardiya.contains("Akşam")) return Icons.wb_twilight;
     if (vardiya.contains("Gece")) return Icons.nightlight_round;
@@ -337,6 +399,8 @@ class ShiftService {
   }
 
   Color ikonRengiGetir(String vardiya) {
+    if (vardiya.contains("Yıllık İzin")) return const Color(0xFF26C6DA);
+    if (vardiya.contains("Raporlu")) return const Color(0xFFEF5350);
     if (vardiya.contains("Gündüz")) return const Color(0xFFFFB74D);
     if (vardiya.contains("Akşam")) return const Color(0xFFFF8A65);
     if (vardiya.contains("Gece")) return const Color(0xFF42A5F5);
@@ -346,6 +410,8 @@ class ShiftService {
   }
 
   Color noktaRengiGetir(String vardiya) {
+    if (vardiya.contains("Yıllık İzin")) return const Color(0xFF26C6DA);
+    if (vardiya.contains("Raporlu")) return const Color(0xFFEF5350);
     if (vardiya.contains("Gündüz")) return const Color(0xFFFFB74D);
     if (vardiya.contains("Akşam")) return const Color(0xFFFF8A65);
     if (vardiya.contains("Gece")) return const Color(0xFF42A5F5);
