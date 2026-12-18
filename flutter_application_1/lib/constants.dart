@@ -36,9 +36,18 @@ const String kDefaultGeminiModel = 'gemini-3.8-flash';
 const String kGoogleServerClientId =
     '1027627935829-vajhmctdd2noeteftldcr7qcmvaq4h0q.apps.googleusercontent.com';
 
+/// iOS OAuth istemci kimliği (firebase_options.dart → ios.iosClientId ile aynı).
+/// Info.plist'teki GIDClientID ve ters URL şemasıyla eşleşmelidir.
+const String kGoogleIosClientId =
+    '1027627935829-mriq5g63e4ebultibo0dcas520d79avj.apps.googleusercontent.com';
+
 /// Proje genelinde kullanılan tekil GoogleSignIn örneğini üretir.
 GoogleSignIn getGoogleSignIn() {
-  return GoogleSignIn(serverClientId: kGoogleServerClientId);
+  final bool ios = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+  return GoogleSignIn(
+    clientId: ios ? kGoogleIosClientId : null,
+    serverClientId: kGoogleServerClientId,
+  );
 }
 
 /// Firebase / Auth / Platform hatalarını sade ve kullanıcı dostu Türkçe mesaja dönüştürür.

@@ -13,6 +13,7 @@ import '../services/shift_service.dart';
 import '../services/ai_service.dart';
 import '../services/shift_extraction_helper.dart';
 import '../services/analytics_service.dart';
+import '../services/apple_auth.dart';
 import '../constants.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -553,6 +554,39 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     }
   }
 
+  // --- APPLE HESABI BAĞLA (iOS) ---
+  Future<void> _appleHesabiniBagla() async {
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Önce internete bağlanıp misafir girişi yapmalısınız.'),
+            backgroundColor: Colors.orangeAccent,
+          ),
+        );
+      }
+      return;
+    }
+    try {
+      final baglandi = await appleHesabiniBagla(currentUser);
+      await AnalyticsService.logHesapBaglandi();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(baglandi ? 'Hesabınız başarıyla bağlandı!' : 'Mevcut hesabınıza geçiş yapıldı!'),
+            backgroundColor: baglandi ? Colors.green : Colors.blueAccent,
+          ),
+        );
+      }
+      setState(() {});
+    } catch (e) {
+      if (mounted && !appleIptalMi(e)) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(getAuthErrorMessage(e)), backgroundColor: Colors.redAccent));
+      }
+    }
+  }
+
   // --- GİZLİLİK POLİTİKASI SAYFASI ---
   Future<void> _gizlilikPolitikasiniAc() async {
     const urlString = 'https://sleymanardatuna1-max.github.io/VardiyaTakip/privacy.html';
@@ -682,6 +716,16 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     try {
       if (user.isAnonymous) {
         await user.delete();
+      } else if (appleKullanicisiMi(user)) {
+        // Apple kuralı: Apple ile giriş jetonları silmeden önce iptal edilir.
+        // Yeniden doğrulama "requires-recent-login" şartını da karşılar.
+        try {
+          await appleJetonunuIptalEt(user);
+        } catch (e) {
+          if (appleIptalMi(e)) return;
+          rethrow;
+        }
+        await user.delete();
       } else {
         try {
           await user.delete();
@@ -797,6 +841,8 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
           const SizedBox(height: 15),
 
           // Google Hesap Bağlama
+          if (isAnonymous && appleGirisiVar)
+            _buildSettingsTile(Icons.apple, 'Apple Hesabı Bağla', 'Profilinizi Apple ile bağlayın', Colors.white, _appleHesabiniBagla),
           if (isAnonymous)
             _buildSettingsTile(Icons.account_circle_outlined, 'Google Hesabı Bağla', 'Profilinizi bağlayın', Colors.greenAccent, _googleHesabiniBagla),
 

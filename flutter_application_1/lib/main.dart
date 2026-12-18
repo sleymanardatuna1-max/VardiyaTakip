@@ -22,6 +22,7 @@ import 'main_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'services/shift_service.dart';
 import 'services/ai_service.dart';
+import 'services/apple_auth.dart';
 import 'constants.dart';
 
 void main() async {
@@ -50,6 +51,7 @@ void main() async {
   try {
     await FirebaseAppCheck.instance.activate(
       providerAndroid: kDebugMode ? AndroidDebugProvider() : AndroidPlayIntegrityProvider(),
+      providerApple: kDebugMode ? AppleDebugProvider() : AppleDeviceCheckProvider(),
     );
   } catch (e) {
     debugPrint('App Check etkinleştirme hatası: $e');
@@ -212,6 +214,20 @@ class _GirisEkraniState extends State<GirisEkrani> {
     }
   }
 
+  Future<void> _appleIleGirisYap() async {
+    setState(() => _yukleniyor = true);
+    try {
+      await appleIleGirisYap();
+    } catch (e) {
+      if (mounted && !appleIptalMi(e)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(getAuthErrorMessage(e))),
+        );
+      }
+      if (mounted) setState(() => _yukleniyor = false);
+    }
+  }
+
   Future<void> _misafirOlarakGirisYap() async {
     setState(() => _yukleniyor = true);
     try {
@@ -279,6 +295,28 @@ class _GirisEkraniState extends State<GirisEkrani> {
                           ),
                         ),
                         const SizedBox(height: 14),
+                        // iOS: Apple ile Giriş (App Store kuralı 4.8)
+                        if (appleGirisiVar) ...[
+                          SizedBox(
+                            width: double.infinity,
+                            height: 55,
+                            child: ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: Colors.black,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                                elevation: 0,
+                              ),
+                              icon: const Icon(Icons.apple, color: Colors.black, size: 24),
+                              label: const Text(
+                                "Apple ile Giriş Yap",
+                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.black),
+                              ),
+                              onPressed: _appleIleGirisYap,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                        ],
                         // İkincil Buton: Google ile Giriş Yap
                         SizedBox(
                           width: double.infinity,

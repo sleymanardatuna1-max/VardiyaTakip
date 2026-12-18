@@ -1,14 +1,24 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
+import 'package:url_launcher/url_launcher.dart';
 import '../models.dart';
 import 'analytics_service.dart';
 
 final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
 const _widgetChannel = MethodChannel('com.vardiya.widget/update');
+
+/// Ana ekran widget'ı şimdilik yalnızca Android'de var (iOS'ta yerel taraf yok).
+bool get _widgetDestekli => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+Future<void> _widgetGonder(Map<String, dynamic> veri) async {
+  if (!_widgetDestekli) return;
+  await _widgetChannel.invokeMethod('updateWidgetData', veri);
+}
 
 class ShiftService {
   static final ShiftService _instance = ShiftService._internal();
@@ -162,7 +172,7 @@ class ShiftService {
 
     try {
       await flutterLocalNotificationsPlugin.cancelAll();
-      await _widgetChannel.invokeMethod('updateWidgetData', {});
+      await _widgetGonder({});
     } catch (e) {
       debugPrint('clearUserData widget/bildirim temizleme hatası: $e');
     }
@@ -181,14 +191,14 @@ class ShiftService {
 
     try {
       await flutterLocalNotificationsPlugin.cancelAll();
-      await _widgetChannel.invokeMethod('updateWidgetData', {});
+      await _widgetGonder({});
     } catch (e) {
       debugPrint('clearAllData widget/bildirim temizleme hatası: $e');
     }
   }
 
   Future<void> widgetGuncelle() async {
-    if (calculator == null) return;
+    if (calculator == null || !_widgetDestekli) return;
     try {
       Map<String, dynamic> gelecekVardiyalar = {};
       DateTime bugun = DateTime.now();
@@ -217,7 +227,7 @@ class ShiftService {
           'tur': tur
         };
       }
-      await _widgetChannel.invokeMethod('updateWidgetData', gelecekVardiyalar);
+      await _widgetGonder(gelecekVardiyalar);
     } catch (e) {
       debugPrint('widgetGuncelle hatası: $e');
     }
@@ -346,6 +356,11 @@ class ShiftService {
   /// Kullanıcıyı sistem bildirim ayarlarına yönlendirir.
   Future<void> bildirimAyarlariniAc() async {
     try {
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+        // iOS: uygulamanın Ayarlar sayfası (bildirim izni oradan açılır)
+        await launchUrl(Uri.parse('app-settings:'));
+        return;
+      }
       await _widgetChannel.invokeMethod('openNotificationSettings');
     } catch (e) {
       debugPrint('bildirimAyarlariniAc hatası: $e');

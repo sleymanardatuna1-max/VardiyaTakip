@@ -8,6 +8,7 @@ import 'day_edit_sheet.dart';
 import '../services/ai_service.dart';
 import '../services/shift_extraction_helper.dart';
 import '../services/analytics_service.dart';
+import '../services/apple_auth.dart';
 import '../constants.dart';
 import 'onboarding_screen.dart';
 
@@ -79,6 +80,62 @@ class _HomeScreenState extends State<HomeScreen> {
           SnackBar(content: Text(getAuthErrorMessage(e)), backgroundColor: Colors.redAccent),
         );
       }
+    }
+  }
+
+  Future<void> _appleHesabiniBagla() async {
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser == null) return _googleHesabiniBagla(); // aynı uyarıyı gösterir
+    try {
+      final baglandi = await appleHesabiniBagla(currentUser);
+      await AnalyticsService.logHesapBaglandi();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(baglandi ? 'Hesabınız başarıyla bağlandı!' : 'Mevcut hesabınıza geçiş yapıldı!'),
+            backgroundColor: baglandi ? Colors.green : Colors.blueAccent,
+          ),
+        );
+      }
+      setState(() {});
+    } catch (e) {
+      if (mounted && !appleIptalMi(e)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(getAuthErrorMessage(e)), backgroundColor: Colors.redAccent),
+        );
+      }
+    }
+  }
+
+  /// iOS'ta Apple veya Google seçtirir, diğer platformlarda doğrudan Google.
+  Future<void> _hesapBagla() async {
+    if (!appleGirisiVar) return _googleHesabiniBagla();
+    final secim = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppTheme.cardColor,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.apple, color: Colors.white),
+              title: const Text('Apple ile bağla'),
+              onTap: () => Navigator.pop(ctx, 'apple'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.mail_outline, color: Colors.white70),
+              title: const Text('Google ile bağla'),
+              onTap: () => Navigator.pop(ctx, 'google'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (secim == 'apple') {
+      await _appleHesabiniBagla();
+    } else if (secim == 'google') {
+      await _googleHesabiniBagla();
     }
   }
 
@@ -178,7 +235,7 @@ class _HomeScreenState extends State<HomeScreen> {
           if (isAnonymous) ...[
             const SizedBox(height: 15),
             GestureDetector(
-              onTap: _googleHesabiniBagla,
+              onTap: _hesapBagla,
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
                 decoration: BoxDecoration(
@@ -190,8 +247,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     const Icon(Icons.cloud_sync, color: Colors.amber, size: 20),
                     const SizedBox(width: 10),
-                    const Expanded(
-                      child: Text('Vardiyalarınız bu cihazda saklanır • Google hesabını bağla', style: TextStyle(color: Colors.amber, fontSize: 13, fontWeight: FontWeight.w600)),
+                    Expanded(
+                      child: Text(appleGirisiVar ? 'Vardiyalarınız bu cihazda saklanır • Hesabını bağla' : 'Vardiyalarınız bu cihazda saklanır • Google hesabını bağla', style: TextStyle(color: Colors.amber, fontSize: 13, fontWeight: FontWeight.w600)),
                     ),
                     const Icon(Icons.arrow_forward_ios, color: Colors.amber, size: 14),
                   ],
